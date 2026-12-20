@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.DS_Store
+# 中間ファイル（data/raw から作り直せる）
+data/work/
+# GitHub Actions が公開用にまとめるフォルダ
+_site/

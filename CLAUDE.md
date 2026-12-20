@@ -1,0 +1,54 @@
+# CLAUDE.md — 作業を引き継ぐための要点
+
+ユーザーは日本語で話す。返答も日本語で。
+
+## このプロジェクト
+
+国会会議録の発言から、言葉ごとの長期の動き（いつ熱く、今も熱いか）、会派ごとの特徴、総理大臣の時期を
+可視化する。narou_trend_radar（なろうのトレンド分析、GitHub: hamatz/narou_trend_radar）の「キーワード図鑑」の手法を国会に移したもの。
+概要は README.md、数え方は docs/methodology.md、結果は docs/findings.md、次の作業は docs/roadmap.md。
+
+## 必ず守ること
+
+- **中立**: 言葉の多さを賛否や評価として書かない。因果関係を付けない。会派をイメージカラーで塗らない。
+  人名は語として数えない。除外語や会派のまとめ方は config/ に公開の形で置き、コードに埋め込まない
+- **取得は Claude の作業環境からはできない**: kokkai.ndl.go.jp は Claude の作業環境（クラウドのコンテナ・Mac 上の Claude 用 VM の両方）
+  から接続できない。取得は GitHub Actions（毎週）か、ユーザーが Mac のターミナルで行う。API に負担をかけない（1.5 秒間隔を守る）
+- 指標や除外の定義を変えたら docs/methodology.md も直す
+
+## 作業の流れ
+
+```
+python3 scripts/fetch_kokkai.py [--meeting 予算委員会]   # Actions か Mac で（ユーザー）
+./run.sh                                                 # prep → build_book → render_site
+```
+
+- 公開: GitHub Pages。`.github/workflows/update.yml` が毎週取得 → 集計 → コミット → 公開。main への push でも集計・公開
+- Git の操作（commit・push）はユーザーが Mac のターミナルで行う（Claude 用 VM では削除ができず git がロックファイルを残す）
+
+- 形態素解析は fugashi + unidic-lite（`pip install -r requirements.txt`）。Mac 上の Claude 用 VM でも
+  `pip install --user fugashi unidic-lite` で入る（2026-12-20）。VM のコマンドは 3 分で止まるが、prep.py は月ごとに
+  キャッシュするので、止まっても再実行すれば続きから進む
+- 除外語の見直し: `python3 scripts/build_book.py --scope 予算委員会 --candidates` で候補の上位 400 を見て、
+  一般語を config/stopwords_general.txt に足す
+- ページの確認: site/index.html を開く（Playwright でライト／ダーク／幅 390px のスクリーンショットを撮って確認してきた）
+
+## データの形
+
+- data/raw/<会議名>/YYYY-MM.jsonl.gz: 1 行 1 発言（API の speechRecord から一部の項目）
+- data/work/speeches.pkl: タプル (date, family, speaker, position, speakerGroup, terms, meeting) のリスト
+- data/book/<範囲>.json: years, year_n, recent_from, last, n, eras（総理）, era_top[]（name, from, to, n, top[20]）, rules, words[120]（k, share×10000,
+  now, speakers, n, peak_year, hot, momentum, kind, fam{系統: [件数, 倍率]}）, party[]（f, n, years, top[15]）, fams
+- site/template.html の `__DATA__` に {範囲: book JSON} が入る
+
+## ユーザーとの決めごと・好み
+
+- 何かを作るときは、まず実データで試作して見せ、気づきと一緒に提案する進め方を好む
+- 図は「卒業アルバム」のように事実を淡々と並べる方針（narou 版の歴史年表と同じ）
+- 新しいフォルダで本格的に作ることになった（2026-12-20）。GitHub Pages で常に公開し、Actions で定期更新する方針（同日）
+
+## 関連
+
+- narou_trend_radar のフォルダ（同じ Mac）: ~/Documents/develop/narou_trend_radar
+  試作の残り: `Claude outputs/kokkai/`（raw.tar, raw_yosan.tar は不要）
+- 試作ページ（claude.ai の artifact、非公開）: https://claude.ai/artifact/QASiXhB9gohDXxZ3jsiiSL

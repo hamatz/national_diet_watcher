@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>国会 キーワード図鑑（試作）</title>
+<meta name="claude:search" content="国会の本会議と予算委員会の発言から、言葉ごとの長期的な使われ方を可視化する試作ページ。持続性と今の勢いの散布図、ブームの年表、年ごとの順位の推移、会派ごとの特徴語を切り替えて見られ、言葉を選ぶと年ごとの占有率と会派別の使われ方が出る。総理大臣の在任時期を帯で重ねている。">
+<style>
+:root { color-scheme: light; --bg:#f7f5f0; --surface:#fff; --ink:#191919; --muted:#666; --faint:#9a958c; --line:#e6e1d6; --grid:#eeeae2; --chip:#f1eee7; --accent:#257de0; --s1:#257de0; --s2:#f47230; --band1:#ece8df; --band2:#f6f3ec; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { color-scheme: dark; --bg:#121212; --surface:#1c1c1c; --ink:#efefef; --muted:#a5a5a5; --faint:#777; --line:#2e2e2e; --grid:#262626; --chip:#262626; --accent:#338ced; --s1:#338ced; --s2:#e76624; --band1:#2a2a2a; --band2:#222; } }
+:root[data-theme=dark] { color-scheme: dark; --bg:#121212; --surface:#1c1c1c; --ink:#efefef; --muted:#a5a5a5; --faint:#777; --line:#2e2e2e; --grid:#262626; --chip:#262626; --accent:#338ced; --s1:#338ced; --s2:#e76624; --band1:#2a2a2a; --band2:#222; }
+:root[data-theme=light] { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; font-size:14px; line-height:1.6; }
+.wrap { max-width:1120px; margin:0 auto; padding:20px 20px 64px; }
+h1 { margin:0; font-size:21px; font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif; }
+.meta { color:var(--muted); font-size:12.5px; margin:4px 0 16px; }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-bottom:16px; }
+.head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:8px 16px; margin-bottom:10px; }
+h2 { margin:0; font-size:16px; } .sub { margin:2px 0 0; color:var(--muted); font-size:12.5px; }
+.seg { display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; background:var(--surface); flex-wrap:wrap; }
+.seg button { font:inherit; font-size:12.5px; border:0; background:transparent; color:var(--muted); padding:4px 12px; cursor:pointer; white-space:nowrap; }
+.seg button + button { border-left:1px solid var(--line); }
+.seg button[aria-pressed="true"] { background:var(--ink); color:var(--surface); }
+@media (max-width:560px) { .seg { width:100%; } .seg button { flex:1; padding:4px 6px; } }
+.btn { font:inherit; font-size:12.5px; border:1px solid var(--line); background:var(--surface); color:var(--ink); padding:4px 12px; border-radius:6px; cursor:pointer; }
+.layout { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:18px; align-items:start; }
+@media (max-width:860px) { .layout { grid-template-columns:minmax(0,1fr); } }
+.legend { display:flex; flex-wrap:wrap; gap:6px 18px; align-items:center; font-size:11.5px; color:var(--muted); margin-top:6px; }
+.ramp { display:inline-block; width:90px; height:8px; border-radius:4px; vertical-align:middle; margin:0 6px; }
+.detail { border-left:1px solid var(--line); padding-left:16px; min-width:0; }
+@media (max-width:860px) { .detail { border-left:0; padding-left:0; border-top:1px solid var(--line); padding-top:12px; } }
+.detail h3 { margin:0 0 4px; font-size:18px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.detail p { font-size:12.5px; margin:6px 0; } .detail h4 { font-size:12px; color:var(--muted); font-weight:600; margin:14px 0 2px; }
+.sig { color:var(--muted); font-size:11.5px; }
+.kind { font-size:11.5px; font-weight:600; padding:1px 8px; border-radius:999px; border:1px solid var(--line); background:var(--chip); }
+.mini svg { display:block; width:100%; overflow:visible; }
+svg text { font-size:11px; fill:var(--muted); }
+#chart svg text.lbl, #chart svg text.sel, #chart svg text.quad, #chart svg text.blbl { paint-order:stroke; stroke:var(--surface); stroke-width:3px; stroke-linejoin:round; }
+#chart svg .lbl { fill:var(--ink); } #chart svg .sel { fill:var(--ink); font-weight:700; } #chart svg .quad { font-size:12px; fill:var(--faint); }
+#chart svg .era { font-size:10.5px; fill:var(--ink); }
+.gridline { stroke:var(--grid); }
+[data-w] { cursor:pointer; }
+.parties { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; }
+.party { border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+.party h3 { margin:0; font-size:14px; } .party ol { margin:6px 0 0; padding:0; list-style:none; }
+.party li { display:grid; grid-template-columns:1fr 70px 38px; gap:6px; align-items:center; font-size:12.5px; padding:1px 0; }
+.party li .bar { height:6px; border-radius:3px; background:var(--faint); opacity:.6; }
+.party li.inbook { cursor:pointer; } .party li.inbook:hover span:first-child { text-decoration:underline; }
+.party li .x { text-align:right; color:var(--muted); font-variant-numeric:tabular-nums; font-size:11.5px; }
+.note { color:var(--muted); font-size:12px; margin-top:10px; }
+#tip { position:absolute; display:none; pointer-events:none; z-index:20; background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:12px; box-shadow:0 4px 16px rgba(0,0,0,.12); max-width:280px; }
+ul.about { font-size:12.5px; padding-left:20px; } ul.about li { margin:3px 0; }
+</style></head><body><div class="wrap">
+<h1>国会 キーワード図鑑 <span class="sig">試作</span></h1>
+<div class="meta" id="meta"></div>
+<div class="seg" id="scope" style="margin-bottom:14px"></div>
+<section class="card">
+  <div class="head"><div><h2 id="ttl">言葉の長い動き</h2><p class="sub" id="sub"></p></div>
+    <div class="seg" id="mode">
+      <button data-mode="persist" aria-pressed="true">持続性と今の勢い</button><button data-mode="timeline" aria-pressed="false">ブームの年表</button><button data-mode="rank" aria-pressed="false">順位の推移</button><button data-mode="party" aria-pressed="false">会派ごとの特徴</button><button data-mode="era" aria-pressed="false">総理大臣ごとの特徴</button>
+    </div></div>
+  <div class="layout"><div><div id="chart"></div><div class="legend" id="legend"></div></div><aside class="detail" id="detail"></aside></div>
+  <div class="note" id="note"></div>
+</section>
+<section class="card"><h2>このページについて</h2><ul class="about" id="about"></ul></section>
+<p class="sig" id="foot">__FOOT__</p>
+</div><div id="tip"></div>
+<script>
+const ALL = __DATA__;
+const SCOPES = Object.keys(ALL);
+let scope = SCOPES[0], D = ALL[scope];
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const tip = $("#tip");
+function showTip(html, e) { tip.innerHTML = html; tip.style.display = "block"; const p = 14, w = tip.offsetWidth, h = tip.offsetHeight; let x = e.pageX + p, y = e.pageY + p; if (x + w > scrollX + innerWidth - 8) x = e.pageX - w - p; if (y + h > scrollY + innerHeight - 8) y = e.pageY - h - p; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+const hideTip = () => (tip.style.display = "none");
+let Y0 = Number(D.years[0]), NY = D.years.length;
+const s100 = (v) => (v / 100).toFixed(v >= 1000 ? 0 : 1) + "%";
+const short = (n) => n.length > 2 ? n.slice(0, 2) : n;   // 姓（2文字）
+const surname = { "安倍晋三": "安倍", "菅義偉": "菅", "岸田文雄": "岸田", "石破茂": "石破", "高市早苗": "高市" };
+const pmShort = (n) => surname[n] || short(n);
+function yearFrac(d) { const t = new Date(d + "T00:00:00"); const y = t.getFullYear(); return y - Y0 + (t - new Date(y, 0, 1)) / (new Date(y + 1, 0, 1) - new Date(y, 0, 1)); }
+function erasInYear(y) { const a = Number(y) - Y0, b = a + 1; return D.eras.filter((e) => yearFrac(e.from) < b && yearFrac(e.to) > a).map((e) => pmShort(e.name)); }
+const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; };
+function yearColor(t) { const [a, b] = isDark() ? [[47, 74, 110], [168, 209, 255]] : [[166, 196, 236], [11, 58, 138]]; return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`; }
+function hashUnit(s) { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; }
+const find = (k) => D.words.find((w) => w.k === k);
+const KIND_TEXT = { "定番": "長く続き、今も最高潮に近い", "新興": "熱かった期間は短いが、今が最高潮に近い", "下火": "長く続いたが、今は最高潮の半分未満", "一過性": "短い期間だけ熱かった" };
+let mode = "persist", word = null, hover = null;
+
+// 総理大臣の帯（x0: 0年目の左端の座標, yw: 1年の幅）
+function eraBand(x0, yw, y, h, xmin, xmax, minw = 26) {
+  let g = "";
+  D.eras.forEach((e, i) => {
+    let a = x0 + yearFrac(e.from) * yw, b = x0 + yearFrac(e.to) * yw;
+    a = Math.max(a, xmin); b = Math.min(b, xmax); if (b <= a) return;
+    g += `<rect x="${a}" y="${y}" width="${b - a - 1}" height="${h}" fill="var(${i % 2 ? "--band2" : "--band1"})" rx="2"><title>${esc(e.name)}内閣（会議録で総理として初めて発言 ${e.first}）</title></rect>`;
+    if (b - a > minw) g += `<text class="era" x="${(a + b) / 2}" y="${y + h - 4}" text-anchor="middle" pointer-events="none">${esc(pmShort(e.name))}</text>`;
+  });
+  return g;
+}
+function wire(el) {
+  $$("[data-w]", el).forEach((n) => {
+    n.addEventListener("mouseenter", (e) => { hover = n.dataset.w; tipFor(n.dataset.w, e, n.dataset.y); if (mode === "rank") hiRank(); });
+    n.addEventListener("mousemove", (e) => tipFor(n.dataset.w, e, n.dataset.y));
+    n.addEventListener("mouseleave", () => { hover = null; hideTip(); if (mode === "rank") hiRank(); });
+    n.addEventListener("click", () => { if (find(n.dataset.w)) { word = n.dataset.w; render(); } });
+  });
+}
+function tipFor(k, e, yi) {
+  const w = find(k); if (!w) return;
+  let h = `<div><b>${esc(k)}</b> <span class="sig">${esc(w.kind)}</span></div>`;
+  if (yi != null && yi !== "") { const i = Number(yi); h += `<div>${D.years[i]}年（${erasInYear(D.years[i]).join("→")}）: 発言の ${s100(w.share[i])}（${w.n[i]}件・${w.speakers[i]}人）</div>`; }
+  else h += `<div>最も熱かった年 ${w.peak_year}（${erasInYear(w.peak_year).join("→")}）・熱かった年数 ${w.hot}年</div><div>直近1年 ${s100(w.now)}（最大の ${Math.round(w.momentum * 100)}%）</div>`;
+  showTip(h + `<div class="sig">クリックで詳しく</div>`, e);
+}
+
+function render() {
+  if (!word) word = [...D.words].sort((a, b) => b.now - a.now)[0].k;
+  $$("#mode button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === mode));
+  const sub = { persist: "長く熱かった言葉か、今も熱い言葉か", timeline: "熱くなった年の順に並べた年表（上の帯は総理大臣）", rank: "年ごとの順位の入れ替わり（上の帯は総理大臣）", party: "各会派の議員が、同じ年の全体と比べて多く使った言葉", era: "総理大臣の時期ごとに、ほかの時期と比べて多く使われた言葉（質問・答弁の全員の発言）" }[mode];
+  $("#sub").textContent = `${sub}。言葉をクリックすると右に詳しく出ます。`;
+  if (mode === "persist") drawPersist(); else if (mode === "timeline") drawTimeline(); else if (mode === "rank") drawRank(); else if (mode === "era") drawEra(); else drawParty();
+  renderDetail();
+}
+
+function drawPersist() {
+  const el = $("#chart"), W = el.clientWidth || 640, H = W < 560 ? 360 : 440, m = { t: 26, r: 18, b: 40, l: 58 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b, xmax = NY + 0.5;
+  const X = (v) => m.l + ((v + 0.5) / (xmax + 0.5)) * iw, Y = (v) => m.t + (1 - Math.min(v, 1.05) / 1.05) * ih;
+  const maxPeak = Math.max(...D.words.map((w) => Math.max(...w.share, w.now)));
+  const rad = (w) => 3.5 + (W < 560 ? 8 : 13) * Math.sqrt(Math.max(...w.share, w.now) / maxPeak);
+  const pts = D.words.map((w) => ({ w, x: X(w.hot + (hashUnit(w.k) - 0.5) * 0.6), y: Y(w.momentum), r: rad(w) }));
+  let g = "";
+  for (let k = 0; k <= 4; k++) { const v = k / 4, y = Y(v); g += `<line class="gridline" x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}"/><text x="${m.l - 6}" y="${y + 4}" text-anchor="end">${v * 100}%</text>`; }
+  for (let k = 0; k <= NY; k += 2) g += `<text x="${X(k)}" y="${m.t + ih + 16}" text-anchor="middle">${k}</text>`;
+  g += `<text x="${m.l + iw / 2}" y="${H - 4}" text-anchor="middle">${W < 560 ? "熱かった年数 → 長く続いた" : "熱かった年数（最大の半分以上だった年の数）→ 長く続いた"}</text>`;
+  g += `<text x="12" y="${m.t + ih / 2}" text-anchor="middle" transform="rotate(-90 12 ${m.t + ih / 2})">今の勢い（直近1年 ÷ 最大）</text>`;
+  const xv = X(D.rules.long_years - 0.5), yv = Y(D.rules.now_ratio);
+  g += `<line x1="${xv}" x2="${xv}" y1="${m.t}" y2="${m.t + ih}" stroke="var(--line)" stroke-width="1.5"/><line x1="${m.l}" x2="${W - m.r}" y1="${yv}" y2="${yv}" stroke="var(--line)" stroke-width="1.5"/>`;
+  [[m.l + 4, m.t - 10, "start", "新興"], [W - m.r - 4, m.t - 10, "end", "定番"], [m.l + 4, m.t + ih - 6, "start", "一過性"], [W - m.r - 4, m.t + ih - 6, "end", "長く続いたが下火"]].forEach(([x, y, a, t]) => (g += `<text class="quad" x="${x}" y="${y}" text-anchor="${a}">${t}</text>`));
+  const dots = [...pts].sort((a, b) => b.r - a.r).map((p) => `<circle data-w="${esc(p.w.k)}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.r.toFixed(1)}" fill="${yearColor((Number(p.w.peak_year) - Y0) / (NY - 1))}" fill-opacity="0.85" stroke="${p.w.k === word ? "var(--ink)" : "var(--surface)"}" stroke-width="${p.w.k === word ? 2.5 : 1.5}"/>`).join("");
+  const placed = []; let labels = "";
+  for (const p of [pts.find((p) => p.w.k === word), ...[...pts].sort((a, b) => b.r * (1 + b.w.momentum) - a.r * (1 + a.w.momentum))]) {
+    if (!p || placed.length >= (W < 560 ? 14 : 34) || placed.some((b) => b.k === p.w.k)) continue;
+    const tw = [...p.w.k].length * 11.5, y = p.y + 4; const box = { x0: p.x + p.r + 3, x1: p.x + p.r + 3 + tw, y0: y - 11, y1: y + 2, k: p.w.k };
+    if (box.x1 > W) { box.x0 = p.x - p.r - 3 - tw; box.x1 = p.x - p.r - 3; }
+    if (placed.some((b) => !(box.x1 < b.x0 || box.x0 > b.x1 || box.y1 < b.y0 || box.y0 > b.y1))) continue;
+    placed.push(box); labels += `<text class="${p.w.k === word ? "sel" : "lbl"}" x="${box.x0}" y="${y}" pointer-events="none">${esc(p.w.k)}</text>`;
+  }
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" width="100%">${g}${dots}${labels}</svg>`;
+  wire(el);
+  $("#legend").innerHTML = `<span>最も熱かった年 ${D.years[0]}<span class="ramp" style="background:linear-gradient(90deg, ${yearColor(0)}, ${yearColor(1)})"></span>${D.years[NY - 1]}</span><span>円の大きさ＝最大の占有率</span><span>横方向は重なりを避けるため少しずらしています</span>`;
+}
+
+function drawTimeline() {
+  const el = $("#chart");
+  let ws = [...D.words].sort((a, b) => Math.max(...b.share) - Math.max(...a.share)).slice(0, 45);
+  if (!ws.some((w) => w.k === word)) ws.push(find(word));
+  const com = (w) => { const mx = Math.max(...w.share) || 1; let s = 0, t = 0; w.share.forEach((v, i) => { const q = (v / mx) ** 2; s += q * i; t += q; }); return s / (t || 1); };
+  ws.sort((a, b) => com(a) - com(b));
+  const W = el.clientWidth || 640, lw = Math.min(120, W * 0.3), rowH = 17, m = { t: 44, r: 6, b: 6, l: lw };
+  const cw = (W - m.l - m.r) / NY, H = m.t + ws.length * rowH + m.b;
+  let g = eraBand(m.l, cw, 2, 18, m.l, W - m.r);
+  D.years.forEach((y, i) => { if (cw > 30 || i % 2 === 0 || i === NY - 1) g += `<text x="${m.l + (i + 0.5) * cw}" y="${m.t - 6}" text-anchor="middle">${cw > 34 ? y : "’" + y.slice(2)}</text>`; });
+  ws.forEach((w, r) => {
+    const mx = Math.max(...w.share) || 1, y = m.t + r * rowH, pi = w.share.indexOf(mx);
+    g += `<text class="${w.k === word ? "sel" : "lbl"}" data-w="${esc(w.k)}" x="${m.l - 6}" y="${y + rowH / 2 + 4}" text-anchor="end">${esc(w.k)}</text>`;
+    w.share.forEach((v, i) => (g += `<rect data-w="${esc(w.k)}" data-y="${i}" x="${(m.l + i * cw + 1).toFixed(1)}" y="${y + 1}" width="${(cw - 2).toFixed(1)}" height="${rowH - 2}" rx="2" fill="var(--s2)" fill-opacity="${(0.06 + 0.94 * (v / mx)).toFixed(2)}"/>`));
+    g += `<circle cx="${m.l + (pi + 0.5) * cw}" cy="${y + rowH / 2}" r="2.6" fill="var(--ink)" pointer-events="none"/>`;
+    if (w.k === word) g += `<rect x="${m.l}" y="${y}" width="${NY * cw}" height="${rowH}" fill="none" stroke="var(--ink)" stroke-width="1.5" rx="3" pointer-events="none"/>`;
+  });
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" width="100%">${g}</svg>`;
+  wire(el);
+  $("#legend").innerHTML = `<span>各語の最大の年を一番濃く<span class="ramp" style="background:linear-gradient(90deg, color-mix(in srgb, var(--s2) 6%, var(--surface)), var(--s2))"></span></span><span>● 最も熱かった年</span><span>上の帯: その時期の総理大臣</span>`;
+}
+
+function drawRank() {
+  const el = $("#chart"), MAXR = 15;
+  const rank = D.years.map((_, i) => { const r = {}; [...D.words].sort((a, b) => b.share[i] - a.share[i]).forEach((w, j) => (r[w.k] = j + 1)); return r; });
+  const show = new Set(); rank.forEach((r) => Object.entries(r).forEach(([k, v]) => { if (v <= 5) show.add(k); }));
+  if (rank.some((r) => r[word] <= MAXR)) show.add(word);
+  const W = el.clientWidth || 640, H = W < 560 ? 400 : 470, m = { t: 34, r: W < 560 ? 76 : 100, b: 24, l: 30 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b, X = (i) => m.l + (i / (NY - 1)) * iw, Y = (r) => m.t + ((r - 1) / (MAXR - 1)) * ih;
+  const yw = iw / (NY - 1);
+  let g = eraBand(m.l - yw / 2, yw, 4, 18, m.l, m.l + iw);
+  for (const r of [1, 5, 10, 15]) g += `<line class="gridline" x1="${m.l}" x2="${m.l + iw}" y1="${Y(r)}" y2="${Y(r)}"/><text x="${m.l - 6}" y="${Y(r) + 4}" text-anchor="end">${r}</text>`;
+  D.years.forEach((y, i) => { if (yw > 34 || i % 2 === 0) g += `<text x="${X(i)}" y="${H - 4}" text-anchor="middle">${yw > 34 ? y : "’" + y.slice(2)}</text>`; });
+  let lines = ""; const ends = [];
+  [...show].forEach((k) => {
+    let d = "", pen = false, last = -1;
+    rank.forEach((r, i) => { const v = r[k]; if (v > MAXR) { pen = false; return; } d += (pen ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); pen = true; last = i; });
+    if (last < 0) return;
+    lines += `<g class="bl" data-k="${esc(k)}"><path d="${d}" fill="none" stroke-linejoin="round"/>`;
+    rank.forEach((r, i) => { if (r[k] <= MAXR) lines += `<circle cx="${X(i)}" cy="${Y(r[k])}" r="3.5" stroke="var(--surface)" stroke-width="1.5"/>`; });
+    lines += `<path d="${d}" fill="none" stroke="transparent" stroke-width="12" data-w="${esc(k)}"/></g>`;
+    ends.push({ k, x: X(last), y: Y(rank[last][k]) });
+  });
+  let labels = ""; const used = [];
+  ends.sort((a, b) => (a.k === word ? -1 : b.k === word ? 1 : a.y - b.y)).forEach((e) => {
+    const x = e.x + 7, y = e.y + 4; if (used.some((u) => Math.abs(u.y - y) < 12 && Math.abs(u.x - x) < 60)) return;
+    used.push({ x, y }); labels += `<text class="blbl" data-k="${esc(e.k)}" x="${x}" y="${y}" pointer-events="none">${esc(e.k)}</text>`;
+  });
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" width="100%">${g}${lines}${labels}</svg>`;
+  wire(el); hiRank();
+  $("#legend").innerHTML = `<span>各年の上位5位に入ったことのある語の順位（${D.words.length}語の中、${MAXR}位まで）</span><span><span class="ramp" style="width:24px;height:3px;background:var(--accent)"></span>選んだ語</span>`;
+}
+function hiRank() {
+  const on = (k) => k === word || k === hover;
+  $$("#chart .bl").forEach((gq) => {
+    const k = gq.dataset.k, c = k === word ? "var(--accent)" : k === hover ? "var(--ink)" : "var(--faint)", p = $$("path", gq)[0];
+    p.setAttribute("stroke", c); p.setAttribute("stroke-opacity", on(k) ? 1 : 0.45); p.setAttribute("stroke-width", on(k) ? 3 : 1.5);
+    $$("circle", gq).forEach((c2) => { c2.setAttribute("fill", c); c2.setAttribute("fill-opacity", on(k) ? 1 : 0.5); });
+    if (on(k)) gq.parentNode.appendChild(gq);
+  });
+  $$("#chart .blbl").forEach((t) => { t.setAttribute("class", "blbl " + (t.dataset.k === word ? "sel" : on(t.dataset.k) ? "lbl" : "")); t.parentNode.appendChild(t); });
+}
+
+function drawParty() {
+  const el = $("#chart");
+  el.innerHTML = `<div class="parties">${D.party.map((p) => {
+    const mx = Math.max(...p.top.map((t) => t.lift));
+    return `<div class="party"><h3>${esc(p.f === "政府" ? (scope === "本会議" ? "政府（大臣の演説・答弁）" : "政府（大臣・官僚の答弁）") : p.f)}</h3>
+      <div class="sig">${p.years[0]}〜${p.years[1]}年・${p.n}件の発言${p.n < 100 ? "（少ないため参考）" : ""}</div>
+      <ol>${[...p.top.slice(0, 12)].sort((a, b) => b.lift - a.lift).map((t) => `<li class="${find(t.k) ? "inbook" : ""}" data-pk="${esc(t.k)}" title="${t.o}件"><span>${esc(t.k)}</span><span class="bar" style="width:${Math.max(4, (t.lift / mx) * 70)}px"></span><span class="x">×${t.lift >= 10 ? Math.round(t.lift) : t.lift.toFixed(1)}</span></li>`).join("")}</ol></div>`;
+  }).join("")}</div>`;
+  $$("#chart li.inbook").forEach((li) => li.addEventListener("click", () => { word = li.dataset.pk; renderDetail(); }));
+  $("#legend").innerHTML = `<span>×の数字: その会派の発言で使われた割合 ÷ 同じ年の全体から見込まれる割合（年の違いをそろえています）</span><span>下線の出る語はクリックで右に詳しく</span>`;
+}
+
+function drawEra() {
+  const el = $("#chart"), E = D.era_top || [];
+  el.innerHTML = `<div class="parties">${E.map((e) => {
+    const top = e.top.slice(0, 15), mx = Math.max(...top.map((t) => Math.log(t.lift)), 1);
+    const to = e.to === D.last ? "" : e.to.slice(0, 7);
+    return `<div class="party"><h3>${esc(e.name)}</h3>
+      <div class="sig">${e.from.slice(0, 7)}〜${to}・${e.n.toLocaleString()}件の発言${e.n < 1000 ? "（少ないため参考）" : ""}</div>
+      <ol>${top.map((t) => `<li class="${find(t.k) ? "inbook" : ""}" data-pk="${esc(t.k)}" title="${t.o}件"><span>${esc(t.k)}</span><span class="bar" style="width:${Math.max(4, (Math.log(t.lift) / mx) * 70)}px"></span><span class="x">×${t.lift >= 10 ? Math.round(t.lift) : t.lift.toFixed(1)}</span></li>`).join("")}</ol></div>`;
+  }).join("")}</div>`;
+  $$("#chart li.inbook").forEach((li) => li.addEventListener("click", () => { word = li.dataset.pk; renderDetail(); }));
+  $("#legend").innerHTML = `<span>×の数字: その時期の発言で使われた割合 ÷ ほかの時期の割合（棒は対数）。マウスを載せると件数</span><span>時期の境目は、会議録で次の総理が初めて発言した日</span><span>下線の出る語はクリックで右に詳しく</span>`;
+}
+
+function renderDetail() {
+  const w = find(word), mx = Math.max(...w.share), top = Math.max(mx, w.now, 1);
+  const hy = D.years.filter((_, i) => w.share[i] >= D.rules.hot_ratio * Math.max(mx, w.now));
+  let text = `最も熱かったのは${w.peak_year}年（${erasInYear(w.peak_year).join("→")}内閣の時期、発言の${s100(mx)}）。最大の半分以上だった年は${w.hot}年${hy.length ? `（${hy[0]}〜${hy[hy.length - 1]}年のうち）` : ""}。直近1年は${s100(w.now)}で、最大の${Math.round(w.momentum * 100)}%です。`;
+  const MW = 280, MH = 118, bw = MW / NY; let bars = eraBand(0, bw, MH - 16, 16, 0, MW, 19);
+  w.share.forEach((v, i) => {
+    const h = (v / top) * (MH - 40), pk = D.years[i] === w.peak_year;
+    bars += `<rect data-w="${esc(w.k)}" data-y="${i}" x="${(i * bw + 1).toFixed(1)}" y="${(MH - 34 - h).toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${Math.max(h, 0.5).toFixed(1)}" rx="2" fill="${pk ? "var(--s1)" : "var(--faint)"}" fill-opacity="${pk ? 1 : 0.55}"/>`;
+    if (i === 0 || i === NY - 1 || i % 3 === 0) bars += `<text x="${(i + 0.5) * bw}" y="${MH - 21}" text-anchor="middle" font-size="10">’${D.years[i].slice(2)}</text>`;
+  });
+  // 会派別
+  const fams = Object.entries(w.fam).filter(([f, [o]]) => o >= 3).sort((a, b) => b[1][1] - a[1][1]);
+  const fmx = Math.max(2, ...fams.map(([, [, l]]) => l));
+  const fw = 280, rh = 18, lw = 92; let fb = "";
+  fams.forEach(([f, [o, l]], i) => {
+    const y = i * rh, x1 = lw + (Math.min(l, fmx) / fmx) * (fw - lw - 40);
+    fb += `<text x="${lw - 6}" y="${y + 12}" text-anchor="end" fill="var(--ink)">${esc(f)}</text><rect x="${lw}" y="${y + 4}" width="${Math.max(2, x1 - lw)}" height="10" rx="2" fill="var(--faint)" fill-opacity="${l >= 1 ? 0.85 : 0.4}"><title>${o}件</title></rect><text x="${x1 + 4}" y="${y + 12}" font-size="10.5">×${l.toFixed(1)}</text>`;
+  });
+  const one = lw + (1 / fmx) * (fw - lw - 40);
+  if (fams.length) fb += `<line x1="${one}" x2="${one}" y1="0" y2="${fams.length * rh}" stroke="var(--ink)" stroke-dasharray="2 2" stroke-opacity=".6"/>`;
+  const pi = D.years.indexOf(w.peak_year);
+  $("#detail").innerHTML = `<h3>${esc(w.k)} <span class="kind">${esc(w.kind)}</span></h3>
+    <p class="sig">${esc(KIND_TEXT[w.kind])}</p><p>${esc(text)}</p>
+    <p class="sig">${w.peak_year}年にこの語を使った発言は${w.n[pi]}件、話した人は${w.speakers[pi]}人でした。</p>
+    <h4>年ごとの占有率（下の帯は総理大臣）</h4><div class="mini"><svg viewBox="0 0 ${MW} ${MH}" height="${MH}">${bars}</svg></div>
+    <h4>どの会派がよく使ったか</h4><p class="sig">×1（点線）が全体と同じ割合。同じ年同士で比べています。言葉を使うことは、賛成・反対のどちらも意味します。</p>
+    <div class="mini">${fams.length ? `<svg viewBox="0 0 ${fw} ${fams.length * rh}" height="${fams.length * rh}">${fb}</svg>` : `<p class="sig">件数が少なく比べられません</p>`}</div>`;
+  wire($("#detail"));
+}
+function setScope(sc) {
+  scope = sc; D = ALL[sc]; Y0 = Number(D.years[0]); NY = D.years.length;
+  if (!find(word)) word = null;
+  $$("#scope button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === sc));
+  const what = { "本会議": "本会議", "予算委員会": "衆参の予算委員会（分科会・公聴会を除く）", "両方": "本会議と予算委員会" }[sc] || sc;
+  $("#meta").textContent = `国会会議録検索システム（国立国会図書館）の${what}、${D.years[0]}年1月〜${D.last}。議長・委員長の発言と短い発言を除いた${D.n.toLocaleString()}件の発言から集計。`;
+    render();
+}
+$("#scope").innerHTML = SCOPES.map((k) => `<button data-s="${esc(k)}" aria-pressed="false">${esc(k === "両方" ? "本会議＋予算委員会" : k)}</button>`).join("");
+$("#scope").hidden = SCOPES.length < 2;
+$("#scope").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setScope(b.dataset.s); });
+$("#mode").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { mode = b.dataset.mode; render(); } });
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 150); });
+$("#about").innerHTML = [
+  "データ: 国会会議録検索システムの API で取得した衆議院・参議院の本会議と予算委員会の発言。議長・副議長・委員長の発言と、短い手続き的な発言（本会議は200字未満、予算委員会は100字未満）は除いています。予算委員会では、官僚（政府参考人）の答弁も「政府」に含め、参考人・公述人の発言は会派の比較から除いています。",
+  "語: 日本語を単語に分け（形態素解析）、名詞のつながり（「物価高騰」「少子化対策」など）とその中の名詞を数えています。同じ発言の中で何回出ても1回と数えます。人名と会派名、どの年にも同じように使われる一般的な語（「必要」「対策」など）は除いています。",
+  `分類: 熱かった年数が${D.rules.long_years}年以上で今の勢いが50%以上なら「定番」、それ未満なら「下火」。${D.rules.long_years}年未満で50%以上なら「新興」、それ未満なら「一過性」。区切りは目安です。`,
+  "総理大臣: 外部の一覧ではなく、会議録で「内閣総理大臣」として発言した人と日付から割り出しています。帯の境目は、次の総理がこの範囲の会議で初めて発言した日です（実際の就任日とは数週間ずれることがあります）。",
+  "会派: 会派名は時期によって変わるため、名前に含まれる党名で系統にまとめています（例: 「立憲民主党・無所属」「立憲民主・社民」→ 立憲民主）。本会議での委員長の報告（委員会の審査結果の報告）と、予算委員会の議事進行の発言（委員の補欠選任・質疑時間の割当てなど）は除き、大臣と官僚の発言は「政府」にまとめています。",
+  "総理大臣ごとの特徴: その時期の発言のうちその語を含む割合を、ほかの時期の割合から見込まれる件数と比べています。安倍内閣の時期はデータの始まり（2015年1月）からで、ほかの時期より長いため件数が大きくなります。",
+  "表記: 会議録の表記は2020年11月ごろに変わっています（「カ月」→「か月」、「申しわけ」→「申し訳」など）。時期の比較で表記の違いが言葉の違いに見えないよう、数える前に今の表記にそろえています（置き換えの一覧は config/normalize.tsv）。",
+  "注意: 言葉の多さは、その話題への賛否や重視の度合いを示しません。批判のために多く使われる言葉もあります。この図は「何がどれだけ話されたか」を淡々と並べるもので、因果関係や評価は付けていません。",
+].map((t) => `<li>${esc(t)}</li>`).join("");
+setScope(scope);
+</script></body></html>
