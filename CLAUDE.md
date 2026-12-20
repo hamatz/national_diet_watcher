@@ -19,7 +19,7 @@
 ## 作業の流れ
 
 ```
-python3 scripts/fetch_kokkai.py [--meeting 予算委員会]   # Actions か Mac で（ユーザー）
+python3 scripts/fetch_kokkai.py [--meeting 予算委員会]   # Actions（直近の取り直し）か Mac（過去分のまとめ取得）で
 ./run.sh                                                 # prep → build_book → render_site
 ```
 
@@ -36,8 +36,11 @@ python3 scripts/fetch_kokkai.py [--meeting 予算委員会]   # Actions か Mac 
 ## データの形
 
 - data/raw/<会議名>/YYYY-MM.jsonl.gz: 1 行 1 発言（API の speechRecord から一部の項目）
-- data/work/speeches.pkl: タプル (date, family, speaker, position, speakerGroup, terms, meeting) のリスト
-- data/book/<範囲>.json: years, year_n, recent_from, last, n, eras（総理）, era_top[]（name, from, to, n, top[20]）, rules, words[120]（k, share×10000,
+- config/meetings.tsv: 取り込む会議（範囲・委員会・API の会議名・短い発言の基準）。保存先は data/raw/<会議名>/
+- data/work/speeches.pkl: タプル (date, family, speaker, position, speakerGroup, terms, scope, committee) のリスト。
+  scope・committee は meetings.tsv の範囲と委員会
+- 範囲は「全体」＋ meetings.tsv の範囲。発言 1,000 件未満の範囲は作らない
+- data/book/<範囲>.json: sources[]（scope, committee, n）, years, year_n, recent_from, last, n, eras（総理）, era_top[]（name, from, to, n, top[20]）, rules, words[120]（k, share×10000,
   now, speakers, n, peak_year, hot, momentum, kind, fam{系統: [件数, 倍率]}）, party[]（f, n, years, top[15]）, fams
 - site/template.html の `__DATA__` に {範囲: book JSON} が入る
 

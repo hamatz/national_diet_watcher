@@ -2,15 +2,18 @@
 """国会会議録検索システムの API から、発言を会議ごと・月ごとに保存する。
 
 使い方（プロジェクトのフォルダで）:
-    python3 scripts/fetch_kokkai.py                         # 取り込む全会議（common.MEETINGS）、2015年1月〜今月
+    python3 scripts/fetch_kokkai.py                         # config/meetings.tsv の全会議、2015年1月〜今月
     python3 scripts/fetch_kokkai.py --meeting 予算委員会     # 会議を指定（繰り返し指定できる）
     python3 scripts/fetch_kokkai.py --from 2020-01           # 開始月を変える
     python3 scripts/fetch_kokkai.py --refresh 3              # 直近 3 か月（今月を含む）を取り直す
+    python3 scripts/fetch_kokkai.py --no-backfill            # 直近の取り直しだけ（まだ無い過去の月は取りに行かない）
+    python3 scripts/fetch_kokkai.py --max-minutes 90         # 90 分を過ぎたら、その月を終えたところで止める
 
 - 標準ライブラリだけで動きます。GitHub Actions の定期更新（.github/workflows/update.yml）からも呼ばれます。
 - 月ごとに data/raw/<会議名>/YYYY-MM.jsonl.gz を作ります。保存済みの月は飛ばし、直近 --refresh か月分
   （既定 2: 今月と先月）だけ取り直します。会議録は会議の数週間後に公開されるため、先月分も取り直します。
   途中で止めても、もう一度実行すれば続きから取ります。
+- 会議名は config/meetings.tsv の名前と完全に一致するものだけ保存する（API の検索は部分一致のため）。
 - 中身が変わらない月はファイルを書き換えません（gzip の時刻も 0 に固定し、Git の差分が出ないようにする）。
 - サーバーに負担をかけないよう、1 リクエストごとに 1.5 秒待ちます（全期間の初回取得は会議ごとに数十分〜数時間）。
 - 取得できなかったときは終了コード 1 で止まります（保存済みのファイルはそのまま）。
@@ -88,7 +91,8 @@ def fetch_month(meeting: str, y: int, m: int, refresh: bool) -> str | None:
         for r in d.get("speechRecord") or []:
             if r.get("speechOrder") == 0:   # 会議録の冒頭情報（発言ではない）
                 continue
-            if any(x in (r.get("nameOfMeeting") or "") for x in SKIP_MEETING):
+            name = r.get("nameOfMeeting") or ""
+            if any(x in name for x in SKIP_MEETING) or (name and name != meeting):
                 continue
             rows.append({k: r.get(k) for k in KEEP})
         nxt = d.get("nextRecordPosition")
@@ -112,19 +116,31 @@ def fetch_month(meeting: str, y: int, m: int, refresh: bool) -> str | None:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--from", dest="start", default="2015-01")
-    ap.add_argument("--meeting", action="append", help="会議名（部分一致）。省略すると common.MEETINGS の全会議")
+    ap.add_argument("--meeting", action="append", help="config/meetings.tsv の会議名。省略すると全会議")
     ap.add_argument("--refresh", type=int, default=2, help="取り直す直近の月数（今月を含む）。既定 2")
+    ap.add_argument("--no-backfill", action="store_true", help="まだ無い過去の月は取りに行かない（直近の取り直しだけ）")
+    ap.add_argument("--max-minutes", type=float, default=0, help="この分数を過ぎたら止める（0 は無制限）")
     args = ap.parse_args()
+    t0 = time.monotonic()
     today = dt.date.today()
     months = list(month_range(args.start, f"{today.year:04d}-{today.month:02d}"))
     recent = set(months[-args.refresh:]) if args.refresh > 0 else set()
     changed = []
+    stopped = False
     for meeting in args.meeting or list(MEETINGS):
         for y, m in months:
+            if args.no_backfill and (y, m) not in recent:
+                continue
+            if args.max_minutes and time.monotonic() - t0 > args.max_minutes * 60:
+                stopped = True
+                break
             k = fetch_month(meeting, y, m, (y, m) in recent)
             if k:
                 changed.append(f"{meeting} {k}")
-    print(f"完了: 更新 {len(changed)} か月分" + (f"（{', '.join(changed)}）" if changed else ""))
+        if stopped:
+            break
+    head = "時間の上限で途中まで" if stopped else "完了"
+    print(f"{head}: 更新 {len(changed)} か月分" + (f"（{', '.join(changed)}）" if changed else ""))
 
 
 if __name__ == "__main__":

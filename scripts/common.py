@@ -11,13 +11,22 @@ BOOK = ROOT / "data" / "book"        # 集計結果 JSON（build_book.py が作�
 SITE = ROOT / "site"                 # template.html と、render_site.py が作る index.html
 CONFIG = ROOT / "config"
 
-# 取り込む会議と、短すぎて手続き的とみなす発言の長さ（字数未満は除く）
-MEETINGS = {
-    "本会議": {"min_len": 200},
-    "予算委員会": {"min_len": 100},
-}
-# ページで切り替える範囲（"両方" は全会議の合算）
-SCOPES = ["本会議", "予算委員会", "両方"]
+
+
+def read_meetings() -> dict[str, dict]:
+    """config/meetings.tsv: 会議名 → {scope: 範囲, committee: 委員会, min_len: 短い発言の基準}（書いた順）。"""
+    out = {}
+    for line in (CONFIG / "meetings.tsv").read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.startswith("#"):
+            scope, committee, name, min_len = [x.strip() for x in line.split("\t")]
+            out[name] = {"scope": scope, "committee": committee, "min_len": int(min_len)}
+    return out
+
+
+# 取り込む会議（会議名 → 設定）と、ページで切り替える範囲（"全体" はすべての会議の合算）
+MEETINGS = read_meetings()
+ALL_SCOPE = "全体"
+SCOPES = [ALL_SCOPE] + list(dict.fromkeys(m["scope"] for m in MEETINGS.values()))
 
 
 def read_list(name: str) -> set[str]:

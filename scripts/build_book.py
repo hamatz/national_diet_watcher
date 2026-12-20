@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """data/work/speeches.pkl → data/book/<範囲>.json（キーワード図鑑のデータ）
 
-    python3 scripts/build_book.py              # 全範囲（本会議・予算委員会・両方）
+    python3 scripts/build_book.py              # 全範囲（全体と config/meetings.tsv の範囲）
     python3 scripts/build_book.py --scope 本会議
     python3 scripts/build_book.py --scope 予算委員会 --candidates   # 語の候補を上から 400 個表示（除外語の見直し用）
 
@@ -17,7 +17,7 @@ import math
 import pickle
 import re
 
-from common import BOOK, NOT_PARTY, SCOPES, WORK, read_list
+from common import ALL_SCOPE, BOOK, MEETINGS, NOT_PARTY, SCOPES, WORK, read_list
 
 N_WORDS = 120          # 図鑑に載せる語の数
 MIN_TOTAL = 40         # 全期間でこの件数未満の語は候補にしない
@@ -26,14 +26,22 @@ SUBSUME = 0.7          # 短い語の発言の 7 割以上に、それを含む�
 LONG, HOT, NOW = 4, 0.5, 0.5   # 熱かった年数の区切り／「熱かった年」の基準（最大比）／今の勢いの区切り
 PARTY_MIN = 30         # 会派の比較に出す最少発言数（100 未満はページで「参考」と表示）
 PARTY_MIN_O = 12       # 会派の特徴語に必要な最少件数
+SCOPE_MIN = 1000       # 発言がこれより少ない範囲はページに出さない（まだ取得していない会議など）
 ERA_TOP = 20           # 総理大臣の時期ごとに出す特徴語の数
 ERA_MIN_O = 12         # 時期の特徴語に必要な最少件数
 
 
+_ALL = None
+
+
 def load(scope: str):
-    proc = read_list("procedural_terms.txt")
-    S = pickle.load(open(WORK / "speeches.pkl", "rb"))
-    return [s for s in S if (scope == "両方" or s[6] == scope) and not (s[6] != "本会議" and proc & set(s[5]))]
+    """範囲の発言。委員会（本会議以外）の議事進行の発言は除く。speeches.pkl は 1 回だけ読む。"""
+    global _ALL
+    if _ALL is None:
+        proc = read_list("procedural_terms.txt")
+        S = pickle.load(open(WORK / "speeches.pkl", "rb"))
+        _ALL = [s for s in S if not (s[6] != "本会議" and proc & set(s[5]))]
+    return _ALL if scope == ALL_SCOPE else [s for s in _ALL if s[6] == scope]
 
 
 def prime_ministers(S, years, last):
@@ -50,8 +58,10 @@ def prime_ministers(S, years, last):
     return eras
 
 
-def build(scope: str, show_candidates: bool = False) -> dict:
+def build(scope: str, show_candidates: bool = False) -> dict | None:
     S = load(scope)
+    if len(S) < SCOPE_MIN:
+        return None
     years = sorted({s[0][:4] for s in S})
     last = max(s[0] for s in S)
     recent_from = (dt.date.fromisoformat(last) - dt.timedelta(days=365)).isoformat()
@@ -83,16 +93,28 @@ def build(scope: str, show_candidates: bool = False) -> dict:
         return False
 
     # ---- 数える ----
+    # 1 回目: 全部の語の件数だけ。候補（件数と除外ルール）を先に決め、細かい数え方は候補の語だけにする
+    # （語の種類は数百万になるので、全部の語について年・会派・話した人を持つとメモリが足りなくなる）
+    fam_n = collections.defaultdict(collections.Counter)                                 # 系統 → 年 → 発言数
+    total = collections.Counter()
+    for s in S:
+        fam_n[s[1] or "（会派なし）"][s[0][:4]] += 1
+        total.update(s[5])
+    cand = [t for t, c in total.items() if c >= MIN_TOTAL and not bad(t)]
+    del total
+    cset = set(cand)
+
+    # 2 回目: 候補の語だけ、年・会派・話した人・発言ごとに数える
     dfy = collections.defaultdict(collections.Counter)                                   # 語 → 年 → 発言数
     spk = collections.defaultdict(lambda: collections.defaultdict(set))                  # 語 → 年 → 話した人
     fam_y = collections.defaultdict(lambda: collections.defaultdict(collections.Counter))  # 語 → 系統 → 年
-    fam_n = collections.defaultdict(collections.Counter)                                 # 系統 → 年 → 発言数
     recent = collections.Counter()
     docs = collections.defaultdict(set)
     for i, s in enumerate(S):
         y, f = s[0][:4], s[1] or "（会派なし）"
-        fam_n[f][y] += 1
         for t in s[5]:
+            if t not in cset:
+                continue
             dfy[t][y] += 1
             spk[t][y].add(s[2])
             fam_y[t][f][y] += 1
@@ -100,7 +122,6 @@ def build(scope: str, show_candidates: bool = False) -> dict:
             if s[0] > recent_from:
                 recent[t] += 1
 
-    cand = [t for t, c in dfy.items() if sum(c.values()) >= MIN_TOTAL and not bad(t)]
     share = {t: [dfy[t][y] / ny[y] for y in years] for t in cand}
     cand = [t for t in cand if max(share[t]) / (sum(share[t]) / len(years)) >= FLAT_RATIO]
     drop = {a for a in cand for b in cand if a != b and a in b and len(docs[a] & docs[b]) >= SUBSUME * len(docs[a])}
@@ -191,7 +212,15 @@ def build(scope: str, show_candidates: bool = False) -> dict:
     return {"scope": scope, "years": years, "year_n": [ny[y] for y in years], "recent_from": recent_from,
             "last": last, "n": len(S), "eras": eras, "era_top": era,
             "rules": {"long_years": LONG, "hot_ratio": HOT, "now_ratio": NOW},
-            "words": words, "party": party, "fams": fams}
+            "words": words, "party": party, "fams": fams,
+            "sources": sources(S)}
+
+
+def sources(S) -> list[dict]:
+    """範囲に入っている会議（範囲・委員会と発言数）。config/meetings.tsv の順。"""
+    order = list(dict.fromkeys((m["scope"], m["committee"]) for m in MEETINGS.values()))
+    c = collections.Counter((s[6], s[7]) for s in S)
+    return [{"scope": k, "committee": cm, "n": c[(k, cm)]} for k, cm in order if c[(k, cm)]]
 
 
 def main():
@@ -202,6 +231,10 @@ def main():
     BOOK.mkdir(parents=True, exist_ok=True)
     for sc in [a.scope] if a.scope else SCOPES:
         d = build(sc, a.candidates)
+        if d is None:
+            print(f"{sc}: 発言が {SCOPE_MIN} 件未満なので作りません")
+            (BOOK / f"{sc}.json").unlink(missing_ok=True)
+            continue
         (BOOK / f"{sc}.json").write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
         kinds = collections.Counter(w["kind"] for w in d["words"])
         print(f"{sc}: 発言 {d['n']} 件・{len(d['words'])} 語 {dict(kinds)}・会派 {len(d['party'])}")

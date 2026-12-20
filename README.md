@@ -8,7 +8,8 @@
 
 ## 見られるもの（site/index.html）
 
-範囲を「本会議／予算委員会／本会議＋予算委員会」で切り替え、5 つの図で見ます。
+範囲を「全体／本会議／予算委員会／常任委員会／党首討論」で切り替え、5 つの図で見ます。
+取り込む会議は `config/meetings.tsv` にあります（衆参の本会議・予算委員会・主要な常任委員会・党首討論、2015 年〜）。
 
 | 図 | 何が分かるか |
 |---|---|
@@ -39,6 +40,20 @@ API に Actions から届かなかったときは、保存済みのデータで�
 python3 scripts/fetch_kokkai.py && git add data/raw && git commit -m "データ取得" && git push
 ```
 
+### 会議を足したとき（過去分のまとめ取得）
+
+週 1 回の自動更新は、まだ取得していない過去の月を取りに行きません（Actions の実行時間を超えるため）。
+`config/meetings.tsv` に会議を足したら、過去分は Mac でまとめて取ります。途中で止めても、もう一度実行すれば続きから取ります。
+
+```sh
+git pull
+caffeinate -i python3 scripts/fetch_kokkai.py     # スリープさせずに実行。取得済みの月は飛ばす
+git pull --no-rebase -X theirs                    # その間に Actions が直近の月を更新していたら、そちらを使う
+git add data/raw && git commit -m "過去分を取得" && git push   # push で集計・公開が走る
+```
+
+Mac を使わない場合は、Actions タブの Run workflow で「backfill」に印を付けると、90 分ずつ過去分を取ります。
+
 ### はじめの設定（1 回だけ）
 
 ```sh
@@ -57,7 +72,7 @@ Actions タブから「更新と公開」を Run workflow で 1 回動かしま�
 pip install -r requirements.txt          # fugashi + unidic-lite（形態素解析）
 
 # 1. 取得（1.5 秒間隔で API を呼ぶ。途中で止めても続きから再開。保存済みの月は飛ばし、直近 2 か月は取り直す）
-python3 scripts/fetch_kokkai.py                         # 全会議（初回は本会議 20〜40 分、予算委員会 1〜3 時間）
+python3 scripts/fetch_kokkai.py                         # config/meetings.tsv の全会議（初回は合計 10〜20 時間ほど）
 python3 scripts/fetch_kokkai.py --meeting 予算委員会     # 会議を指定
 
 # 2〜4. 集計してページを作る（./run.sh でまとめて実行できます）
