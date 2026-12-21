@@ -26,7 +26,18 @@ SUBSUME = 0.7          # 短い語の発言の 7 割以上に、それを含む�
 LONG, HOT, NOW = 4, 0.5, 0.5   # 熱かった年数の区切り／「熱かった年」の基準（最大比）／今の勢いの区切り
 PARTY_MIN = 30         # 会派の比較に出す最少発言数（100 未満はページで「参考」と表示）
 PARTY_MIN_O = 12       # 会派の特徴語に必要な最少件数
-SCOPE_MIN = 1000       # 発言がこれより少ない範囲はページに出さない（まだ取得していない会議など）
+SCOPE_MIN = 300        # 発言がこれより少ない範囲はページに出さない（まだ取得していない会議など）
+SMALL = 10000          # 発言がこれより少ない範囲（党首討論など）は、上の最少件数を発言数に比例して下げる
+
+
+TITLE_RE = re.compile(r"(内閣|政権|総理|首相|総裁|政治|氏|議員|大臣|君|さん)+")     # 姓 +「内閣」「総理」「さん」など
+POST_RE = re.compile(r".{1,4}(大臣|長官|政務官|理事長|検事長|委員長)")             # 姓 +「総務大臣」「理事長」など
+SHORT_TITLES = {"大臣", "議員", "総理", "さん", "君", "氏"}                         # 1 字の姓 +（「平大臣」など）
+
+
+def scaled(base: int, n: int, floor: int) -> int:
+    """小さな範囲の最少件数。n が SMALL 以上なら base のまま、未満なら比例して下げる（floor まで）。"""
+    return base if n >= SMALL else max(floor, round(base * n / SMALL))
 ERA_TOP = 20           # 総理大臣の時期ごとに出す特徴語の数
 ERA_MIN_O = 12         # 時期の特徴語に必要な最少件数
 
@@ -58,10 +69,38 @@ def prime_ministers(S, years, last):
     return eras
 
 
+def subsumed(S, cand: list[str], dfy) -> set[str]:
+    """短い語の発言の SUBSUME 以上に、それを含む長い語も出るなら、短い語を落とす（コロナ → コロナ禍 など）。
+
+    語ごとに発言の集合を持つとメモリが足りないので、「短い語と長い語が同じ発言に出た数」だけを数える。
+    """
+    cs = set(cand)
+    shorter = {}                                    # 長い語 → その中に含まれる短い候補語（数個）
+    for b in cand:
+        sub = {b[i:j] for i in range(len(b)) for j in range(i + 1, len(b) + 1)} & cs
+        sub.discard(b)
+        if sub:
+            shorter[b] = tuple(sub)
+    co = collections.Counter()
+    for s in S:
+        ts = s[5]
+        bs = [b for b in ts if b in shorter]
+        if not bs:
+            continue
+        tset = set(ts)
+        for b in bs:
+            for a in shorter[b]:
+                if a in tset:
+                    co[a, b] += 1
+    return {a for (a, b), n in co.items() if n >= SUBSUME * sum(dfy[a].values())}
+
+
 def build(scope: str, show_candidates: bool = False) -> dict | None:
     S = load(scope)
     if len(S) < SCOPE_MIN:
         return None
+    min_total, party_min_o, era_min_o = scaled(MIN_TOTAL, len(S), 8), scaled(PARTY_MIN_O, len(S), 4), \
+        scaled(ERA_MIN_O, len(S), 4)
     years = sorted({s[0][:4] for s in S})
     last = max(s[0] for s in S)
     recent_from = (dt.date.fromisoformat(last) - dt.timedelta(days=365)).isoformat()
@@ -72,7 +111,9 @@ def build(scope: str, show_candidates: bool = False) -> dict | None:
     stop = read_list("stopwords_general.txt")
     pstop = read_list("stopwords_party.txt")
     groups = {s[4] for s in S if s[4]}
-    name_prefix = {nm[:L] for nm in {s[2] for s in S} for L in (2, 3)}   # 発言者名の先頭 2〜3 字（姓の代わり）
+    names = {s[2] for s in S}
+    name_prefix = {nm[:L] for nm in names for L in (2, 3)}   # 発言者名の先頭 2〜3 字（姓の代わり）
+    name_first = {nm[:1] for nm in names}                      # 発言者名の先頭 1 字（1 字の姓の代わり）
 
     def bad(t: str) -> bool:
         if t in stop or len(t) < 2:
@@ -85,10 +126,12 @@ def build(scope: str, show_candidates: bool = False) -> dict | None:
             return True
         if re.fullmatch(r"[ぁ-んー]+|[0-9０-９一二三四五六七八九十百千万億兆]+.*|.*[0-9０-９]+.*", t):
             return True
-        if t in name_prefix:                                          # 人名（姓）らしい語
+        if t in name_prefix or t in names:                            # 人名（姓・氏名）らしい語
             return True
-        if any(t.startswith(p) and re.fullmatch(r"(内閣|政権|総理|首相|総裁|政治|氏|議員|大臣|君)+", t[len(p):])
-               for p in name_prefix if len(p) >= 2):                  # 「〇〇内閣」「〇〇総理」など
+        if any(t[:k] in name_prefix and (TITLE_RE.fullmatch(t[k:]) or POST_RE.fullmatch(t[k:]))
+               for k in range(2, len(t))):                    # 「〇〇内閣」「〇〇総理」「〇〇総務大臣」など
+            return True
+        if t[:1] in name_first and t[1:] in SHORT_TITLES:      # 「平大臣」など
             return True
         return False
 
@@ -100,7 +143,7 @@ def build(scope: str, show_candidates: bool = False) -> dict | None:
     for s in S:
         fam_n[s[1] or "（会派なし）"][s[0][:4]] += 1
         total.update(s[5])
-    cand = [t for t, c in total.items() if c >= MIN_TOTAL and not bad(t)]
+    cand = [t for t, c in total.items() if c >= min_total and not bad(t)]
     del total
     cset = set(cand)
 
@@ -109,8 +152,7 @@ def build(scope: str, show_candidates: bool = False) -> dict | None:
     spk = collections.defaultdict(lambda: collections.defaultdict(set))                  # 語 → 年 → 話した人
     fam_y = collections.defaultdict(lambda: collections.defaultdict(collections.Counter))  # 語 → 系統 → 年
     recent = collections.Counter()
-    docs = collections.defaultdict(set)
-    for i, s in enumerate(S):
+    for s in S:
         y, f = s[0][:4], s[1] or "（会派なし）"
         for t in s[5]:
             if t not in cset:
@@ -118,13 +160,12 @@ def build(scope: str, show_candidates: bool = False) -> dict | None:
             dfy[t][y] += 1
             spk[t][y].add(s[2])
             fam_y[t][f][y] += 1
-            docs[t].add(i)
             if s[0] > recent_from:
                 recent[t] += 1
 
     share = {t: [dfy[t][y] / ny[y] for y in years] for t in cand}
     cand = [t for t in cand if max(share[t]) / (sum(share[t]) / len(years)) >= FLAT_RATIO]
-    drop = {a for a in cand for b in cand if a != b and a in b and len(docs[a] & docs[b]) >= SUBSUME * len(docs[a])}
+    drop = subsumed(S, cand, dfy)
     cand = [t for t in cand if t not in drop]
 
     rows = []
@@ -162,7 +203,7 @@ def build(scope: str, show_candidates: bool = False) -> dict | None:
         sc = []
         for t in cand:
             O, E = lift(t, f)
-            if O < PARTY_MIN_O or t in pstop or any(t in g for g in groups):
+            if O < party_min_o or t in pstop or any(t in g for g in groups):
                 continue
             sc.append(((O - E) / math.sqrt(E + 1), t, O, (O + 1) / (E + 1)))
         sc.sort(reverse=True)
@@ -201,7 +242,7 @@ def build(scope: str, show_candidates: bool = False) -> dict | None:
         sc = []
         for t in cand:
             O, tot = era_c[t][k], sum(era_c[t].values())
-            if O < ERA_MIN_O or t in pstop or N == ne:
+            if O < era_min_o or t in pstop or N == ne:
                 continue
             E = ne * (tot - O) / (N - ne)
             sc.append(((O - E) / math.sqrt(E + 1), t, O, (O + 1) / (E + 1)))
@@ -211,7 +252,7 @@ def build(scope: str, show_candidates: bool = False) -> dict | None:
 
     return {"scope": scope, "years": years, "year_n": [ny[y] for y in years], "recent_from": recent_from,
             "last": last, "n": len(S), "eras": eras, "era_top": era,
-            "rules": {"long_years": LONG, "hot_ratio": HOT, "now_ratio": NOW},
+            "rules": {"long_years": LONG, "hot_ratio": HOT, "now_ratio": NOW, "min_total": min_total},
             "words": words, "party": party, "fams": fams,
             "sources": sources(S)}
 

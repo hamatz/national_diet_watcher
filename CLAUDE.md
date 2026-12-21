@@ -28,7 +28,9 @@ python3 scripts/fetch_kokkai.py [--meeting 予算委員会]   # Actions（直近
 
 - 形態素解析は fugashi + unidic-lite（`pip install -r requirements.txt`）。Mac 上の Claude 用 VM でも
   `pip install --user fugashi unidic-lite` で入る（2026-12-20）。VM のコマンドは 3 分で止まるが、prep.py は月ごとに
-  キャッシュするので、止まっても再実行すれば続きから進む
+  キャッシュし並列で解析するので、止まっても再実行すれば続きから進む（全件の解析し直しは 3 回ほど）。
+  build_book.py の全範囲は約 110 万発言で 3〜5 分・2GB かかり VM の 3 分を超えるので、speeches.pkl をクラウドの
+  コンテナに移して回した（2026-12-21）
 - 除外語の見直し: `python3 scripts/build_book.py --scope 予算委員会 --candidates` で候補の上位 400 を見て、
   一般語を config/stopwords_general.txt に足す
 - ページの確認: site/index.html を開く（Playwright でライト／ダーク／幅 390px のスクリーンショットを撮って確認してきた）
@@ -39,7 +41,7 @@ python3 scripts/fetch_kokkai.py [--meeting 予算委員会]   # Actions（直近
 - config/meetings.tsv: 取り込む会議（範囲・委員会・API の会議名・短い発言の基準）。保存先は data/raw/<会議名>/
 - data/work/speeches.pkl: タプル (date, family, speaker, position, speakerGroup, terms, scope, committee) のリスト。
   scope・committee は meetings.tsv の範囲と委員会
-- 範囲は「全体」＋ meetings.tsv の範囲。発言 1,000 件未満の範囲は作らない
+- 範囲は「全体」＋ meetings.tsv の範囲。発言 300 件未満の範囲は作らない。1 万件未満は最少件数を比例して下げる
 - data/book/<範囲>.json: sources[]（scope, committee, n）, years, year_n, recent_from, last, n, eras（総理）, era_top[]（name, from, to, n, top[20]）, rules, words[120]（k, share×10000,
   now, speakers, n, peak_year, hot, momentum, kind, fam{系統: [件数, 倍率]}）, party[]（f, n, years, top[15]）, fams
 - site/template.html の `__DATA__` に {範囲: book JSON} が入る

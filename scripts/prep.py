@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import multiprocessing
+import os
 import json
 import pickle
 import re
@@ -56,55 +58,88 @@ def save_cache(p: Path, cp: Path, tm: dict):
     tmp.replace(cp)
 
 CHAIR_RE = re.compile(r"(副?議長|委員長(代理)?|会長(代理)?)")   # 会長: 党首討論（合同審査会）の進行役
+# 委員会の委員長・会長の発言は、肩書きの項目が空のことが多い。本文の冒頭で見分ける
+#   衆議院「○竹内委員長　」、参議院「○委員長（小川克巳君）　」。国家公安委員長（大臣）は除かない
+CHAIR_HEAD_RE = re.compile(r"○(?!\S*公安)(\S{1,6}(委員長|委員長代理|会長|会長代理)|(委員長|委員長代理|会長|会長代理)（[^）]+）)[　\s]")
 REPORT_RE = re.compile(r"(審査|調査)の経過(及び|と)?.{0,6}結果.{0,6}(御)?報告")
+
+
+def rows(p: Path, meeting: str, cfg: dict):
+    """集計に使う発言（議長・委員長と短い発言を除く）を (r, 本文, 肩書き, 役割) で返す。"""
+    with gzip.open(p, "rt", encoding="utf-8") as f:
+        for line in f:
+            r = json.loads(line)
+            pos = r.get("speakerPosition") or ""
+            role = r.get("speakerRole") or ""
+            if CHAIR_RE.fullmatch(pos):          # 議長・委員長の議事進行
+                continue
+            sp = r.get("speech") or ""
+            if len(sp) < cfg["min_len"]:
+                continue
+            if meeting != "本会議" and CHAIR_HEAD_RE.match(sp):   # 委員会の委員長・会長の議事進行
+                continue
+            if meeting == "本会議":
+                # 本会議の委員長報告は肩書きが入っていないことが多いので本文から判定
+                h = re.match(r"○([^（　]+)（", sp)
+                if h and "委員長" in h.group(1):
+                    pos = pos or h.group(1)
+                if REPORT_RE.search(sp[:400]):
+                    pos = (pos or "") + "委員長"
+            yield r, sp, pos, role
+
+
+def cache_path(meeting: str, p: Path) -> Path:
+    return CACHE / meeting / (p.name[:-len(".jsonl.gz")] + ".pkl")
+
+
+def parse_file(job) -> tuple[str, str, int]:
+    """1 か月分を形態素解析してキャッシュに保存する（別のプロセスで動く）。"""
+    meeting, p = job
+    cfg, cp = MEETINGS[meeting], cache_path(meeting, p)
+    tm = load_cache(p, cp) or {}
+    added = 0
+    for r, sp, pos, role in rows(p, meeting, cfg):
+        if r["speechID"] not in tm:
+            tm[r["speechID"]] = sorted(terms(sp))
+            added += 1
+    if added:
+        save_cache(p, cp, tm)
+    return meeting, p.name, added
 
 
 def main():
     parties = read_parties()
-    out = []
-    for meeting, cfg in MEETINGS.items():
-        scope, committee = cfg["scope"], cfg["committee"]
+    files = []
+    for meeting in MEETINGS:
         d = RAW / meeting
         if not d.is_dir():
             print(f"（{d} がないので {meeting} は飛ばします）", file=sys.stderr)
             continue
-        for p in sorted(d.glob("*.jsonl.gz")):
-            cp = CACHE / meeting / (p.name[:-len(".jsonl.gz")] + ".pkl")
-            cached = load_cache(p, cp)
-            tm = cached if cached is not None else {}    # speechID → sorted terms
-            added = 0
-            with gzip.open(p, "rt", encoding="utf-8") as f:
-                for line in f:
-                    r = json.loads(line)
-                    pos = r.get("speakerPosition") or ""
-                    role = r.get("speakerRole") or ""
-                    if CHAIR_RE.fullmatch(pos):          # 議長・委員長の議事進行
-                        continue
-                    sp = r.get("speech") or ""
-                    if len(sp) < cfg["min_len"]:
-                        continue
-                    if meeting == "本会議":
-                        # 本会議の委員長報告は肩書きが入っていないことが多いので本文から判定
-                        h = re.match(r"○([^（　]+)（", sp)
-                        if h and "委員長" in h.group(1):
-                            pos = pos or h.group(1)
-                        if REPORT_RE.search(sp[:400]):
-                            pos = (pos or "") + "委員長"
-                    key = r["speechID"]
-                    if key not in tm:
-                        tm[key] = sorted(terms(sp))
-                        added += 1
-                    # 同じ語を 1 つの文字列にまとめる（件数が増えてもメモリと pickle を小さく保つ）
-                    ts = [intern(t) for t in tm[key]]
-                    out.append((r["date"], family(r.get("speakerGroup"), pos, role, parties), r["speaker"],
-                                pos, r.get("speakerGroup"), ts, scope, committee))
-            if added:
-                save_cache(p, cp, tm)
-            print(f"{meeting} {p.name}: 累計 {len(out)}{f'（{added} 件を解析）' if added else ''}",
-                  file=sys.stderr, flush=True)
+        files += [(meeting, p) for p in sorted(d.glob("*.jsonl.gz"))]
+
+    # 1. キャッシュの無い月だけ、CPU の数だけ並べて解析する
+    todo = [(m, p) for m, p in files if load_cache(p, cache_path(m, p)) is None]
+    if todo:
+        print(f"{len(todo)} か月分を解析します（{os.cpu_count()} 並列）", file=sys.stderr, flush=True)
+        with multiprocessing.Pool() as pool:
+            for i, (m, name, added) in enumerate(pool.imap_unordered(parse_file, todo, chunksize=1), 1):
+                print(f"  [{i}/{len(todo)}] {m} {name}: {added} 件", file=sys.stderr, flush=True)
+
+    # 2. キャッシュから発言の一覧を作る
+    out = []
+    for meeting, p in files:
+        cfg = MEETINGS[meeting]
+        tm = load_cache(p, cache_path(meeting, p)) or {}
+        for r, sp, pos, role in rows(p, meeting, cfg):
+            t = tm.get(r["speechID"])
+            if t is None:                      # 念のため（キャッシュが途中で変わったとき）
+                t = sorted(terms(sp))
+            # 同じ語を 1 つの文字列にまとめ、タプルで持つ（件数が増えてもメモリと pickle を小さく保つ）
+            out.append((r["date"], family(r.get("speakerGroup"), pos, role, parties), r["speaker"],
+                        pos, r.get("speakerGroup"), tuple(intern(x) for x in t), cfg["scope"], cfg["committee"]))
     WORK.mkdir(parents=True, exist_ok=True)
     with open(WORK / "speeches.pkl", "wb") as f:
-        pickle.dump(out, f)
+        pickle.dump(out, f, protocol=pickle.HIGHEST_PROTOCOL)
     print(f"{len(out)} 件 → {WORK / 'speeches.pkl'}")
 
 

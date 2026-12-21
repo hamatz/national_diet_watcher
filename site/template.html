@@ -273,8 +273,8 @@ function setScope(sc) {
   if (!find(word)) word = null;
   $$("#scope button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === sc));
   const g = {}; (D.sources || []).forEach((x) => (g[x.scope] ??= []).push(x.committee));
-  const what = Object.entries(g).map(([k, cs]) => k === "常任委員会" ? `常任委員会（${cs.join("・")}）` : k === "予算委員会" ? "予算委員会（分科会・公聴会を除く）" : k).join("、") || sc;
-  $("#meta").textContent = `国会会議録検索システム（国立国会図書館）の衆参の${what}、${D.years[0]}年1月〜${D.last}。議長・委員長の発言と短い発言を除いた${D.n.toLocaleString()}件の発言から集計。`;
+  const what = Object.entries(g).map(([k, cs]) => k === "常任委員会" ? `常任委員会（${cs.join("、")}）` : k === "予算委員会" ? "予算委員会（分科会・公聴会を除く）" : k).join("、") || sc;
+  $("#meta").textContent = `国会会議録検索システム（国立国会図書館）の衆参の${what}、${D.years[0]}年1月〜${D.last}。議長・委員長の発言と短い発言を除いた${D.n.toLocaleString()}件の発言から集計。${D.n < 10000 ? "発言が少ないため、一般的な言葉も多く出ます（参考）。総理大臣ごとの特徴が見やすい範囲です。" : ""}`;
     render();
 }
 $("#scope").innerHTML = SCOPES.map((k) => `<button data-s="${esc(k)}" aria-pressed="false">${esc(k)}</button>`).join("");
