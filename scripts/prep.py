@@ -4,8 +4,8 @@
 各発言を、会派の系統と、含まれる語の集合に変える（形態素解析。全期間で数分）。
 
 出力: 発言ごとのタプルのリスト
-    (date, family, speaker, position, speakerGroup, terms(sorted list), scope, committee)
-    scope と committee は config/meetings.tsv の「範囲」と「委員会」。
+    (date, family, speaker, position, speakerGroup, terms(sorted list), kind, scope)
+    kind と scope は config/meetings.tsv の「区分」と「範囲」。
 
 形態素解析の結果は月ごとに data/work/terms_cache/<会議名>/YYYY-MM.pkl に保存する。
 raw のファイルの中身と terms.py・config/normalize.tsv が変わっていなければ再解析しないので、
@@ -136,7 +136,7 @@ def main():
                 t = sorted(terms(sp))
             # 同じ語を 1 つの文字列にまとめ、タプルで持つ（件数が増えてもメモリと pickle を小さく保つ）
             out.append((r["date"], family(r.get("speakerGroup"), pos, role, parties), r["speaker"],
-                        pos, r.get("speakerGroup"), tuple(intern(x) for x in t), cfg["scope"], cfg["committee"]))
+                        pos, r.get("speakerGroup"), tuple(intern(x) for x in t), cfg["kind"], cfg["scope"]))
     WORK.mkdir(parents=True, exist_ok=True)
     with open(WORK / "speeches.pkl", "wb") as f:
         pickle.dump(out, f, protocol=pickle.HIGHEST_PROTOCOL)

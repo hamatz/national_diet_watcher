@@ -88,7 +88,7 @@ jobs:
           fi
 
       - name: 公開するファイルをまとめる
-        run: mkdir -p _site && cp site/index.html _site/index.html
+        run: mkdir -p _site && cp site/index.html _site/index.html && cp -r site/search _site/search
 
       - uses: actions/upload-pages-artifact@v3
         with:

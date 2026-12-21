@@ -44,7 +44,10 @@ python3 scripts/fetch_kokkai.py [--meeting 予算委員会]   # Actions（直近
 - 範囲は「全体」＋ meetings.tsv の範囲。発言 300 件未満の範囲は作らない。1 万件未満は最少件数を比例して下げる
 - data/book/<範囲>.json: sources[]（scope, committee, n）, years, year_n, recent_from, last, n, eras（総理）, era_top[]（name, from, to, n, top[20]）, rules, words[120]（k, share×10000,
   now, speakers, n, peak_year, hot, momentum, kind, fam{系統: [件数, 倍率]}）, party[]（f, n, years, top[15]）, fams
-- site/template.html の `__DATA__` に {範囲: book JSON} が入る
+- data/book/党首討論_回.json: sessions[]（date, people[]（name, pm, fam, n, chars, words[8], links[]））
+- site/search/: index.json（years, scopes, kinds, n[範囲][年], fams, words[[語, 件数]]）と w/NNN.json（語 → c[[範囲,年,件数]], f[[会派,件数]]）。
+  分け方は FNV-1a % 128（build_search.py とページの JS で同じ計算）
+- site/template.html の `__DATA__` に {範囲: book JSON}、`__DEBATES__` に党首討論の各回が入る
 
 ## ユーザーとの決めごと・好み
 

@@ -48,10 +48,30 @@ svg text { font-size:11px; fill:var(--muted); }
 .note { color:var(--muted); font-size:12px; margin-top:10px; }
 #tip { position:absolute; display:none; pointer-events:none; z-index:20; background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:12px; box-shadow:0 4px 16px rgba(0,0,0,.12); max-width:280px; }
 ul.about { font-size:12.5px; padding-left:20px; } ul.about li { margin:3px 0; }
+.scopes { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin-bottom:14px; }
+.scopes label { font-size:12.5px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+select, input[type=search] { font:inherit; font-size:16px; border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:6px; padding:4px 8px; }
+.scopes select[data-on="1"] { border-color:var(--ink); box-shadow:0 0 0 1px var(--ink); }
+#q { width:min(100%, 360px); }
+#sugg { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+#sugg button, .chip { font:inherit; font-size:12.5px; border:1px solid var(--line); background:var(--chip); color:var(--ink); border-radius:999px; padding:2px 10px; cursor:pointer; }
+.chip { cursor:default; }
+.scroll { overflow-x:auto; }
+table.hm { border-collapse:separate; border-spacing:2px; font-size:12px; font-variant-numeric:tabular-nums; }
+table.hm th { font-weight:400; color:var(--muted); white-space:nowrap; text-align:left; padding:0 6px 0 0; }
+table.hm td { min-width:34px; height:22px; text-align:center; border-radius:3px; }
+.deb { border-top:1px solid var(--line); padding:12px 0; } .deb:first-child { border-top:0; }
+.deb h3 { margin:0 0 6px; font-size:15px; }
+.deb table { width:100%; border-collapse:collapse; font-size:13px; }
+.deb td { padding:5px 8px 5px 0; vertical-align:top; border-top:1px solid var(--grid); }
+.deb td.w { display:flex; flex-wrap:wrap; gap:4px; }
+.deb a { color:var(--accent); font-size:12px; margin-right:6px; display:inline-block; }
+.deb td.l { max-width:220px; line-height:1.9; }
+@media (max-width:600px) { .deb tr { display:grid; padding:6px 0; border-top:1px solid var(--grid); } .deb td { border:0; padding:2px 0; } }
 </style></head><body><div class="wrap">
 <h1>国会 キーワード図鑑 <span class="sig">試作</span></h1>
 <div class="meta" id="meta"></div>
-<div class="seg" id="scope" style="margin-bottom:14px"></div>
+<div class="scopes"><div class="seg" id="scope"></div><label>委員会 <select id="scopeSel"></select></label></div>
 <section class="card">
   <div class="head"><div><h2 id="ttl">言葉の長い動き</h2><p class="sub" id="sub"></p></div>
     <div class="seg" id="mode">
@@ -59,6 +79,16 @@ ul.about { font-size:12.5px; padding-left:20px; } ul.about li { margin:3px 0; }
     </div></div>
   <div class="layout"><div><div id="chart"></div><div class="legend" id="legend"></div></div><aside class="detail" id="detail"></aside></div>
   <div class="note" id="note"></div>
+</section>
+<section class="card" id="debates" hidden>
+  <div class="head"><div><h2>党首討論の各回</h2><p class="sub">回ごとに、発言した人と、その人がその回によく使い党首討論全体ではあまり使われない言葉。リンクは会議録の原文（国会会議録検索システム）。</p></div>
+    <label class="sig">人 <select id="debWho"></select></label></div>
+  <div id="deb"></div>
+</section>
+<section class="card" id="search">
+  <div class="head"><div><h2>言葉を探す</h2><p class="sub">図鑑に載っていない言葉も、全期間で20件以上の発言に出ていれば、どの委員会でいつ話されたかを見られます。</p></div></div>
+  <input id="q" type="search" placeholder="例: 暗号資産、生成ＡＩ、ステーブルコイン" autocomplete="off" aria-label="探す言葉">
+  <div id="sugg"></div><div id="sres"></div>
 </section>
 <section class="card"><h2>このページについて</h2><ul class="about" id="about"></ul></section>
 <p class="sig" id="foot">__FOOT__</p>
@@ -272,13 +302,18 @@ function setScope(sc) {
   scope = sc; D = ALL[sc]; Y0 = Number(D.years[0]); NY = D.years.length;
   if (!find(word)) word = null;
   $$("#scope button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === sc));
-  const g = {}; (D.sources || []).forEach((x) => (g[x.scope] ??= []).push(x.committee));
+  $("#scopeSel").value = COMM.includes(sc) ? sc : ""; $("#scopeSel").dataset.on = COMM.includes(sc) ? "1" : "";
+  const g = {}; (D.sources || []).forEach((x) => (g[x.kind] ??= []).push(x.scope));
   const what = Object.entries(g).map(([k, cs]) => k === "常任委員会" ? `常任委員会（${cs.join("、")}）` : k === "予算委員会" ? "予算委員会（分科会・公聴会を除く）" : k).join("、") || sc;
   $("#meta").textContent = `国会会議録検索システム（国立国会図書館）の衆参の${what}、${D.years[0]}年1月〜${D.last}。議長・委員長の発言と短い発言を除いた${D.n.toLocaleString()}件の発言から集計。${D.n < 10000 ? "発言が少ないため、一般的な言葉も多く出ます（参考）。総理大臣ごとの特徴が見やすい範囲です。" : ""}`;
-    render();
+  render(); renderDebates();
 }
-$("#scope").innerHTML = SCOPES.map((k) => `<button data-s="${esc(k)}" aria-pressed="false">${esc(k)}</button>`).join("");
-$("#scope").hidden = SCOPES.length < 2;
+const kindOf = (k) => { const ks = new Set((ALL[k].sources || []).map((x) => x.kind)); return ks.size === 1 ? [...ks][0] : ""; };
+const MAIN = SCOPES.filter((k) => kindOf(k) !== "常任委員会"), COMM = SCOPES.filter((k) => kindOf(k) === "常任委員会");
+$("#scope").innerHTML = MAIN.map((k) => `<button data-s="${esc(k)}" aria-pressed="false">${esc(k)}</button>`).join("");
+$("#scopeSel").innerHTML = `<option value="">一覧から選ぶ</option>` + COMM.map((k) => `<option value="${esc(k)}">${esc(k)}</option>`).join("");
+$("#scopeSel").parentNode.hidden = !COMM.length;
+$("#scopeSel").addEventListener("change", (e) => { if (e.target.value) setScope(e.target.value); });
 $("#scope").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setScope(b.dataset.s); });
 $("#mode").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { mode = b.dataset.mode; render(); } });
 let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 150); });
@@ -290,7 +325,67 @@ $("#about").innerHTML = [
   "会派: 会派名は時期によって変わるため、名前に含まれる党名で系統にまとめています（例: 「立憲民主党・無所属」「立憲民主・社民」→ 立憲民主）。本会議での委員長の報告（委員会の審査結果の報告）と、予算委員会の議事進行の発言（委員の補欠選任・質疑時間の割当てなど）は除き、大臣と官僚の発言は「政府」にまとめています。",
   "総理大臣ごとの特徴: その時期の発言のうちその語を含む割合を、ほかの時期の割合から見込まれる件数と比べています。安倍内閣の時期はデータの始まり（2015年1月）からで、ほかの時期より長いため件数が大きくなります。",
   "表記: 会議録の表記は2020年11月ごろに変わっています（「カ月」→「か月」、「申しわけ」→「申し訳」など）。時期の比較で表記の違いが言葉の違いに見えないよう、数える前に今の表記にそろえています（置き換えの一覧は config/normalize.tsv）。",
+  "委員会: 常任委員会は委員会ごとに範囲を分けています（衆参で名前の違う委員会は1つに。外務・安全保障・外交防衛 → 外交・安全保障 など）。図鑑は範囲ごとの上位120語なので、それ以外の言葉は「言葉を探す」で見られます。",
+  "党首討論の各回: 人ごとの言葉は、その回にその人の発言によく出て、党首討論全体ではあまり出ない語を8つ並べたものです（要約ではありません）。主張の中身は会議録の原文で確かめてください。",
   "注意: 言葉の多さは、その話題への賛否や重視の度合いを示しません。批判のために多く使われる言葉もあります。この図は「何がどれだけ話されたか」を淡々と並べるもので、因果関係や評価は付けていません。",
 ].map((t) => `<li>${esc(t)}</li>`).join("");
+// ---- 党首討論の各回 ----
+const DEB = __DEBATES__;
+function renderDebates() {
+  const box = $("#debates"); box.hidden = !(DEB && scope === "党首討論"); if (box.hidden) return;
+  const who = $("#debWho").value;
+  $("#deb").innerHTML = [...DEB.sessions].reverse().filter((s) => !who || s.people.some((p) => p.name === who)).map((s) => {
+    const pm = s.people.find((p) => p.pm);
+    const ps = s.people.filter((p) => !who || p.name === who || p.pm);
+    return `<div class="deb"><h3>${esc(s.date)} <span class="sig">${pm ? "総理 " + esc(pm.name) : ""}・${s.people.length}人</span></h3>
+      <table><tbody>${ps.map((p) => `<tr><td style="white-space:nowrap"><b>${esc(p.name)}</b><br><span class="sig">${esc(p.fam || "")}・${p.n}回・${p.chars.toLocaleString()}字</span></td>
+        <td class="w">${p.words.map((w) => `<span class="chip">${esc(w)}</span>`).join("")}</td>
+        <td class="l">${p.links.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">${i + 1}</a>`).join("")}</td></tr>`).join("")}</tbody></table></div>`;
+  }).join("");
+}
+if (DEB) {
+  const cnt = {}; DEB.sessions.forEach((s) => s.people.forEach((p) => (cnt[p.name] = (cnt[p.name] || 0) + 1)));
+  $("#debWho").innerHTML = `<option value="">全員</option>` + Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<option value="${esc(k)}">${esc(k)}（${v}回）</option>`).join("");
+  $("#debWho").addEventListener("change", renderDebates);
+}
+
+// ---- 言葉を探す（site/search/ の索引を必要なときだけ読む） ----
+let SI = null, sLoading = null;
+const shardOf = (w) => { let h = 2166136261; for (let i = 0; i < w.length; i++) { h ^= w.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) % 128; };
+function loadIndex() {
+  sLoading ??= fetch("search/index.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then((j) => (SI = j)).catch(() => { $("#sres").innerHTML = `<p class="sig">索引を読めませんでした。手元で見るときは、site フォルダで python3 -m http.server を実行して http://localhost:8000/ を開いてください。</p>`; });
+  return sLoading;
+}
+function suggest() {
+  const q = $("#q").value.trim(); if (!SI || !q) { $("#sugg").innerHTML = ""; return; }
+  const hit = []; for (const [w, n] of SI.words) { if (w.includes(q)) { hit.push([w, n]); if (hit.length >= 16) break; } }
+  $("#sugg").innerHTML = hit.length ? hit.map(([w, n]) => `<button data-q="${esc(w)}">${esc(w)} <span class="sig">${n.toLocaleString()}</span></button>`).join("")
+    : `<span class="sig">見つかりません（全期間で${SI.min_total}件以上の発言に出た言葉だけを載せています）</span>`;
+}
+async function showWord(w) {
+  await loadIndex(); if (!SI) return;
+  const k = String(shardOf(w)).padStart(3, "0");
+  const d = (await (await fetch(`search/w/${k}.json`)).json())[w]; if (!d) return;
+  const ys = SI.years, cell = {}; d.c.forEach(([c, y, v]) => ((cell[c] ??= {})[y] = v));
+  const tot = d.c.reduce((a, x) => a + x[2], 0), N = SI.n.flat().reduce((a, b) => a + b, 0);
+  const rows = Object.keys(cell).map(Number).sort((a, b) => a - b);
+  const rate = (c, y) => (cell[c]?.[y] || 0) / (SI.n[c][y] || 1);
+  const mx = Math.max(...rows.flatMap((c) => ys.map((_, y) => rate(c, y))), 1e-9);
+  const tbl = `<div class="scroll"><table class="hm"><thead><tr><th></th>${ys.map((y) => `<th style="text-align:center">’${y.slice(2)}</th>`).join("")}<th>計</th></tr></thead><tbody>${rows.map((c) =>
+    `<tr><th>${esc(SI.scopes[c])}</th>${ys.map((y, yi) => { const v = cell[c][yi] || 0, a = rate(c, yi) / mx;
+      return `<td title="${esc(SI.scopes[c])} ${y}年: ${v}件（その年の発言の${(rate(c, yi) * 100).toFixed(2)}%）" style="background:color-mix(in srgb, var(--s2) ${Math.round(a * 90)}%, var(--chip));color:${a > 0.6 ? "#fff" : "var(--ink)"}">${v || ""}</td>`; }).join("")}<td>${Object.values(cell[c]).reduce((a, b) => a + b, 0)}</td></tr>`).join("")}</tbody></table></div>`;
+  const fr = d.f.slice(0, 10).map(([f, v]) => `<span class="chip">${esc(SI.fams[f])} ${v}</span>`).join(" ");
+  const inBook = find(w) ? ` <button class="btn" id="toBook">図鑑で見る（${esc(scope)}）</button>` : "";
+  $("#sres").innerHTML = `<h3 style="margin:6px 0">${esc(w)} <span class="sig">${tot.toLocaleString()}件の発言（全体の${(tot / N * 100).toFixed(3)}%）</span>${inBook}</h3>
+    <p class="sig">数字はその言葉を含む発言の数。色はその委員会のその年の発言に占める割合（この言葉の中で最も高いところを一番濃く）。</p>${tbl}
+    <h4 class="sig" style="margin:10px 0 4px">発言した人の会派（件数。会派ごとの発言数の多さもそのまま含みます）</h4><div>${fr}</div>`;
+  $("#toBook")?.addEventListener("click", () => { word = w; render(); $("#chart").scrollIntoView({ behavior: "smooth" }); });
+}
+$("#q").addEventListener("focus", loadIndex);
+$("#q").addEventListener("input", () => { loadIndex().then(suggest); });
+$("#q").addEventListener("keydown", (e) => { if (e.key === "Enter") { const b = $("#sugg button"); if (b) { $("#q").value = b.dataset.q; showWord(b.dataset.q); } } });
+$("#sugg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { $("#q").value = b.dataset.q; showWord(b.dataset.q); } });
+
 setScope(scope);
 </script></body></html>

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """data/book/*.json を site/template.html に埋め込んで site/index.html を作る（1 ファイルで開けるページ）。
 
+党首討論の各回（build_debates.py）も埋め込む。「言葉を探す」の索引（build_search.py が作る site/search/）は
+ページから必要なときに読むので、公開するときは site/index.html と site/search/ を一緒に置く。
 GitHub Actions で動くときは、環境変数 GITHUB_REPOSITORY からリポジトリへのリンクをページの末尾に入れる。
 """
 import datetime as dt
@@ -33,7 +35,9 @@ def main():
     tpl = (SITE / "template.html").read_text(encoding="utf-8")
     # </script> を含む文字列で script が途切れないように
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
-    out = tpl.replace("__FOOT__", footer()).replace("__DATA__", blob)
+    deb = BOOK / "党首討論_回.json"
+    deb_blob = deb.read_text(encoding="utf-8").replace("</", "<\\/") if deb.exists() else "null"
+    out = tpl.replace("__FOOT__", footer()).replace("__DEBATES__", deb_blob).replace("__DATA__", blob)
     (SITE / "index.html").write_text(out, encoding="utf-8")
     print(f"site/index.html（{', '.join(data)}）")
 

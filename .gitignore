@@ -5,3 +5,5 @@ __pycache__/
 data/work/
 # GitHub Actions が公開用にまとめるフォルダ
 _site/
+# 「言葉を探す」の索引（build_search.py が毎回作る。公開は Actions が site/ からまとめる）
+site/search/

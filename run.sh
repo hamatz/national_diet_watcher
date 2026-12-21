@@ -4,4 +4,6 @@ set -e
 cd "$(dirname "$0")"
 python3 scripts/prep.py
 python3 scripts/build_book.py
+python3 scripts/build_debates.py
+python3 scripts/build_search.py
 python3 scripts/render_site.py

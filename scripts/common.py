@@ -14,12 +14,12 @@ CONFIG = ROOT / "config"
 
 
 def read_meetings() -> dict[str, dict]:
-    """config/meetings.tsv: 会議名 → {scope: 範囲, committee: 委員会, min_len: 短い発言の基準}（書いた順）。"""
+    """config/meetings.tsv: 会議名 → {kind: 区分, scope: 範囲, min_len: 短い発言の基準}（書いた順）。"""
     out = {}
     for line in (CONFIG / "meetings.tsv").read_text(encoding="utf-8").splitlines():
         if line.strip() and not line.startswith("#"):
-            scope, committee, name, min_len = [x.strip() for x in line.split("\t")]
-            out[name] = {"scope": scope, "committee": committee, "min_len": int(min_len)}
+            kind, scope, name, min_len = [x.strip() for x in line.split("\t")]
+            out[name] = {"kind": kind, "scope": scope, "min_len": int(min_len)}
     return out
 
 

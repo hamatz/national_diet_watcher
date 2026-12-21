@@ -52,7 +52,55 @@ def load(scope: str):
         proc = read_list("procedural_terms.txt")
         S = pickle.load(open(WORK / "speeches.pkl", "rb"))
         _ALL = [s for s in S if not (s[6] != "本会議" and proc & set(s[5]))]
-    return _ALL if scope == ALL_SCOPE else [s for s in _ALL if s[6] == scope]
+    return _ALL if scope == ALL_SCOPE else [s for s in _ALL if s[7] == scope]
+
+
+_SPEAKERS = None
+
+
+def all_speakers() -> set[str]:
+    global _SPEAKERS
+    if _SPEAKERS is None:
+        _SPEAKERS = {s[2] for s in load(ALL_SCOPE)}
+    return _SPEAKERS
+
+
+_BAD = None
+
+
+def make_bad():
+    """図鑑・検索に載せない語の判定（config の除外語・会派名・人名・数字など）。全範囲の発言者と会派名を使う。"""
+    global _BAD
+    if _BAD is not None:
+        return _BAD
+    stop = read_list("stopwords_general.txt")
+    groups = {s[4] for s in load(ALL_SCOPE) if s[4]}
+    names = all_speakers()                                   # 人名の判定は全範囲の発言者で（範囲にいない人の名前も除く）
+    name_prefix = {nm[:L] for nm in names for L in (2, 3)}   # 発言者名の先頭 2〜3 字（姓の代わり）
+    name_first = {nm[:1] for nm in names}                      # 発言者名の先頭 1 字（1 字の姓の代わり）
+
+    def bad(t: str) -> bool:
+        if t in stop or len(t) < 2:
+            return True
+        if "御指摘" in t or t.startswith("御") or t.startswith("議員御") or t.startswith("今後とも"):
+            return True
+        if len(t) >= 3 and any(t in g for g in groups):              # 会派名の一部
+            return True
+        if "無所属" in t or "委員会" in t or "法律案" in t or "党" in t:
+            return True
+        if re.fullmatch(r"[ぁ-んー]+|[0-9０-９一二三四五六七八九十百千万億兆]+.*|.*[0-9０-９]+.*", t):
+            return True
+        if t in name_prefix or t in names:                            # 人名（姓・氏名）らしい語
+            return True
+        if any(t[:k] in name_prefix and (TITLE_RE.fullmatch(t[k:]) or POST_RE.fullmatch(t[k:]))
+               for k in range(2, len(t))):                    # 「〇〇内閣」「〇〇総理」「〇〇総務大臣」など
+            return True
+        if t[:1] in name_first and t[1:] in SHORT_TITLES:      # 「平大臣」など
+            return True
+        return False
+
+    _BAD = bad
+    return bad
 
 
 def prime_ministers(S, years, last):
@@ -110,30 +158,8 @@ def build(scope: str, show_candidates: bool = False) -> dict | None:
     # ---- 除外のルール ----
     stop = read_list("stopwords_general.txt")
     pstop = read_list("stopwords_party.txt")
+    bad = make_bad()
     groups = {s[4] for s in S if s[4]}
-    names = {s[2] for s in S}
-    name_prefix = {nm[:L] for nm in names for L in (2, 3)}   # 発言者名の先頭 2〜3 字（姓の代わり）
-    name_first = {nm[:1] for nm in names}                      # 発言者名の先頭 1 字（1 字の姓の代わり）
-
-    def bad(t: str) -> bool:
-        if t in stop or len(t) < 2:
-            return True
-        if "御指摘" in t or t.startswith("御") or t.startswith("議員御") or t.startswith("今後とも"):
-            return True
-        if len(t) >= 3 and any(t in g for g in groups):              # 会派名の一部
-            return True
-        if "無所属" in t or "委員会" in t or "法律案" in t or "党" in t:
-            return True
-        if re.fullmatch(r"[ぁ-んー]+|[0-9０-９一二三四五六七八九十百千万億兆]+.*|.*[0-9０-９]+.*", t):
-            return True
-        if t in name_prefix or t in names:                            # 人名（姓・氏名）らしい語
-            return True
-        if any(t[:k] in name_prefix and (TITLE_RE.fullmatch(t[k:]) or POST_RE.fullmatch(t[k:]))
-               for k in range(2, len(t))):                    # 「〇〇内閣」「〇〇総理」「〇〇総務大臣」など
-            return True
-        if t[:1] in name_first and t[1:] in SHORT_TITLES:      # 「平大臣」など
-            return True
-        return False
 
     # ---- 数える ----
     # 1 回目: 全部の語の件数だけ。候補（件数と除外ルール）を先に決め、細かい数え方は候補の語だけにする
@@ -218,7 +244,8 @@ def build(scope: str, show_candidates: bool = False) -> dict | None:
                 w["fam"][f] = [O, round((O + 1) / (E + 1), 2)]
 
     # ---- 総理大臣の時期ごとの特徴: その時期以外の割合から見込まれる件数と比べる ----
-    eras = prime_ministers(S, years, last)
+    # 総理大臣の時期は全範囲から（総理が発言しない委員会もあるため）
+    eras = prime_ministers(load(ALL_SCOPE), years, last)
 
     def era_of(d):
         for e in reversed(eras):
@@ -259,9 +286,9 @@ def build(scope: str, show_candidates: bool = False) -> dict | None:
 
 def sources(S) -> list[dict]:
     """範囲に入っている会議（範囲・委員会と発言数）。config/meetings.tsv の順。"""
-    order = list(dict.fromkeys((m["scope"], m["committee"]) for m in MEETINGS.values()))
+    order = list(dict.fromkeys((m["kind"], m["scope"]) for m in MEETINGS.values()))
     c = collections.Counter((s[6], s[7]) for s in S)
-    return [{"scope": k, "committee": cm, "n": c[(k, cm)]} for k, cm in order if c[(k, cm)]]
+    return [{"kind": k, "scope": sc, "n": c[(k, sc)]} for k, sc in order if c[(k, sc)]]
 
 
 def main():

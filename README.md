@@ -8,7 +8,9 @@
 
 ## 見られるもの（site/index.html）
 
-範囲を「全体／本会議／予算委員会／常任委員会／党首討論」で切り替え、5 つの図で見ます。
+範囲を「全体／本会議／予算委員会／各常任委員会（13）／党首討論」で切り替え、5 つの図で見ます。
+図鑑に載らない言葉は「言葉を探す」で、どの委員会でいつ話されたかを引けます（全期間で 20 発言以上の約 7 万語）。
+党首討論では、回ごと・人ごとの言葉と会議録の原文へのリンクを並べます。
 取り込む会議は `config/meetings.tsv` にあります（衆参の本会議・予算委員会・主要な常任委員会・党首討論、2015 年〜）。
 
 | 図 | 何が分かるか |
@@ -78,10 +80,13 @@ python3 scripts/fetch_kokkai.py --meeting 予算委員会     # 会議を指定
 # 2〜4. 集計してページを作る（./run.sh でまとめて実行できます）
 python3 scripts/prep.py          # 発言 → 語の集合（data/work/speeches.pkl。初回 3〜4 分、以降は月ごとのキャッシュで約 30 秒）
 python3 scripts/build_book.py    # 指標の計算（data/book/<範囲>.json）
-python3 scripts/render_site.py   # site/index.html（データを埋め込んだ 1 ファイルのページ）
+python3 scripts/build_debates.py # 党首討論の各回（data/book/党首討論_回.json）
+python3 scripts/build_search.py  # 言葉を探すの索引（site/search/、約 30MB。Git には入れない）
+python3 scripts/render_site.py   # site/index.html（図鑑のデータを埋め込んだページ）
 ```
 
-`site/index.html` はブラウザで直接開けます。
+`site/index.html` はブラウザで直接開けます。「言葉を探す」は索引を読み込むので、手元では
+`cd site && python3 -m http.server` で http://localhost:8000/ を開いてください。
 
 ## フォルダ
 
