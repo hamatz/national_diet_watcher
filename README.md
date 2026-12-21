@@ -11,6 +11,7 @@
 範囲を「全体／本会議／予算委員会／各常任委員会（13）／党首討論」で切り替え、5 つの図で見ます。
 図鑑に載らない言葉は「言葉を探す」で、どの委員会でいつ話されたかを引けます（全期間で 20 発言以上の約 7 万語）。
 党首討論では、回ごと・人ごとの言葉と会議録の原文へのリンクを並べます。
+「議論の天気図」では、全会議の発言を約 80 の話題に自動で分け、今どの話題が多く話され、1〜4 年前と比べて伸びているか縮んでいるかを見られます。
 取り込む会議は `config/meetings.tsv` にあります（衆参の本会議・予算委員会・主要な常任委員会・党首討論、2015 年〜）。
 
 | 図 | 何が分かるか |
@@ -80,6 +81,7 @@ python3 scripts/fetch_kokkai.py --meeting 予算委員会     # 会議を指定
 # 2〜4. 集計してページを作る（./run.sh でまとめて実行できます）
 python3 scripts/prep.py          # 発言 → 語の集合（data/work/speeches.pkl。初回 3〜4 分、以降は月ごとのキャッシュで約 30 秒）
 python3 scripts/build_book.py    # 指標の計算（data/book/<範囲>.json）
+python3 scripts/build_topics.py  # 議論の天気図（data/book/topics.json、前回の話題 topics_model.json から学び直す。数分）
 python3 scripts/build_debates.py # 党首討論の各回（data/book/党首討論_回.json）
 python3 scripts/build_search.py  # 言葉を探すの索引（site/search/、約 30MB。Git には入れない）
 python3 scripts/render_site.py   # site/index.html（図鑑のデータを埋め込んだページ）
@@ -100,7 +102,8 @@ scripts/
   explore/          試作用（総理ごとの特徴語・政府答弁の言い回し）
   render_site.py    template + JSON → site/index.html
 config/
-  normalize.tsv           表記の置き換え（会議録の表記の変更をそろえる。カ月→か月 など）
+  normalize.tsv           表記の置き換え（会議録の表記の変更をそろえる。カ月→か月、国交省→国土交通省 など）
+  party_name_parts.txt    会派名の塊の目印（塊の中の名詞を単独の語として数えない）
   stopwords_general.txt   集計から除く一般語（人の手で選んだリスト。見直しはここで）
   stopwords_party.txt     会派の特徴からだけ除く語
   procedural_terms.txt    委員会で議事進行とみなす発言の目印

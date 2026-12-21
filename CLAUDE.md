@@ -47,7 +47,10 @@ python3 scripts/fetch_kokkai.py [--meeting 予算委員会]   # Actions（直近
 - data/book/党首討論_回.json: sessions[]（date, people[]（name, pm, fam, n, chars, words[8], links[]））
 - site/search/: index.json（years, scopes, kinds, n[範囲][年], fams, words[[語, 件数]]）と w/NNN.json（語 → c[[範囲,年,件数]], f[[会派,件数]]）。
   分け方は FNV-1a % 128（build_search.py とページの JS で同じ計算）
-- site/template.html の `__DATA__` に {範囲: book JSON}、`__DEBATES__` に党首討論の各回が入る
+- data/book/topics.json: 議論の天気図（months, scopes, topics[]（id, match, w[10], now, mom, was, mom_was, series[], cur[], base[]）,
+  n_cur, n_base, cur_from, base_from, base_to, provisional_from）。topics_model.json は次回の学び直しの出発点（Git に入れる）
+- site/template.html の `__DATA__` に {範囲: book JSON}、`__DEBATES__` に党首討論の各回、`__TOPICS__` に天気図が入る
+- build_topics.py は numpy・scipy・scikit-learn が要る（Mac 上の Claude 用 VM にはないので、コンテナで回した）
 
 ## ユーザーとの決めごと・好み
 

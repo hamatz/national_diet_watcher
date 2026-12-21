@@ -31,7 +31,8 @@ from terms import terms
 CACHE = WORK / "terms_cache"
 # terms.py か表記の置き換え表を変えたら、キャッシュは自動で無効になる
 TERMS_VER = hashlib.sha1((Path(__file__).parent / "terms.py").read_bytes()
-                         + (CONFIG / "normalize.tsv").read_bytes()).hexdigest()[:12]
+                         + (CONFIG / "normalize.tsv").read_bytes()
+                         + (CONFIG / "party_name_parts.txt").read_bytes()).hexdigest()[:12]
 
 
 def digest(p: Path) -> str:

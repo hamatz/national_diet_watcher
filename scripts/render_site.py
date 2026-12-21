@@ -37,7 +37,10 @@ def main():
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     deb = BOOK / "党首討論_回.json"
     deb_blob = deb.read_text(encoding="utf-8").replace("</", "<\\/") if deb.exists() else "null"
-    out = tpl.replace("__FOOT__", footer()).replace("__DEBATES__", deb_blob).replace("__DATA__", blob)
+    top = BOOK / "topics.json"
+    top_blob = top.read_text(encoding="utf-8").replace("</", "<\\/") if top.exists() else "null"
+    out = (tpl.replace("__FOOT__", footer()).replace("__DEBATES__", deb_blob).replace("__TOPICS__", top_blob)
+           .replace("__DATA__", blob))
     (SITE / "index.html").write_text(out, encoding="utf-8")
     print(f"site/index.html（{', '.join(data)}）")
 

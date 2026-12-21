@@ -55,11 +55,22 @@ select, input[type=search] { font:inherit; font-size:16px; border:1px solid var(
 #q { width:min(100%, 360px); }
 #sugg { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
 #sugg button, .chip { font:inherit; font-size:12.5px; border:1px solid var(--line); background:var(--chip); color:var(--ink); border-radius:999px; padding:2px 10px; cursor:pointer; }
-.chip { cursor:default; }
+.chip { cursor:default; display:inline-block; white-space:nowrap; margin:2px 4px 2px 0; }
 .scroll { overflow-x:auto; }
 table.hm { border-collapse:separate; border-spacing:2px; font-size:12px; font-variant-numeric:tabular-nums; }
 table.hm th { font-weight:400; color:var(--muted); white-space:nowrap; text-align:left; padding:0 6px 0 0; }
 table.hm td { min-width:34px; height:22px; text-align:center; border-radius:3px; }
+.wx { display:grid; grid-template-columns:minmax(0,1fr) 330px; gap:16px; }
+@media (max-width:900px) { .wx { grid-template-columns:minmax(0,1fr); } }
+.wlists { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:12px; }
+@media (max-width:700px) { .wlists { grid-template-columns:1fr; } }
+.rk { display:grid; grid-template-columns:minmax(0,1fr) 80px 46px; gap:6px; align-items:center; font-size:12.5px; padding:3px 4px; border-radius:4px; cursor:pointer; }
+.rk:hover, .rk.on { background:var(--chip); }
+.rk .b { height:6px; border-radius:3px; } .rk .x { text-align:right; font-variant-numeric:tabular-nums; color:var(--muted); font-size:11.5px; }
+.cm { display:grid; grid-template-columns:7.5em minmax(0,1fr) 52px; gap:6px; align-items:center; font-size:12px; margin:2px 0; }
+.cm .bb { position:relative; height:14px; } .cm .bb i { position:absolute; left:0; height:6px; border-radius:3px; }
+.cm .bb i.c { top:0; background:var(--accent); } .cm .bb i.p { top:8px; background:var(--faint); opacity:.6; }
+#wchart svg .wl { fill:var(--ink); paint-order:stroke; stroke:var(--surface); stroke-width:3px; }
 .deb { border-top:1px solid var(--line); padding:12px 0; } .deb:first-child { border-top:0; }
 .deb h3 { margin:0 0 6px; font-size:15px; }
 .deb table { width:100%; border-collapse:collapse; font-size:13px; }
@@ -79,6 +90,13 @@ table.hm td { min-width:34px; height:22px; text-align:center; border-radius:3px;
     </div></div>
   <div class="layout"><div><div id="chart"></div><div class="legend" id="legend"></div></div><aside class="detail" id="detail"></aside></div>
   <div class="note" id="note"></div>
+</section>
+<section class="card" id="weather">
+  <div class="head"><div><h2>議論の天気図</h2><p class="sub" id="wsub"></p></div></div>
+  <div class="wx"><div><div id="wchart"></div><div class="legend"><span>点＝話題。横＝直近12か月の発言に占める割合、縦＝1〜4年前と比べた増減。線は半年前の位置から今の位置への動き。点を選ぶと右に詳しく出ます</span></div></div><aside class="detail" id="wdetail"></aside></div>
+  <div class="wlists"><div><h4 style="margin:0">伸びている話題 <span class="sig">1〜4年前より多く話されている順</span></h4><div id="wup"></div></div>
+    <div><h4 style="margin:0">縮んでいる話題 <span class="sig">1〜4年前より少なく話されている順</span></h4><div id="wdown"></div></div></div>
+  <div class="note" id="wnote"></div>
 </section>
 <section class="card" id="debates" hidden>
   <div class="head"><div><h2>党首討論の各回</h2><p class="sub">回ごとに、発言した人と、その人がその回によく使い党首討論全体ではあまり使われない言葉。リンクは会議録の原文（国会会議録検索システム）。</p></div>
@@ -327,8 +345,67 @@ $("#about").innerHTML = [
   "表記: 会議録の表記は2020年11月ごろに変わっています（「カ月」→「か月」、「申しわけ」→「申し訳」など）。時期の比較で表記の違いが言葉の違いに見えないよう、数える前に今の表記にそろえています（置き換えの一覧は config/normalize.tsv）。",
   "委員会: 常任委員会は委員会ごとに範囲を分けています（衆参で名前の違う委員会は1つに。外務・安全保障・外交防衛 → 外交・安全保障 など）。図鑑は範囲ごとの上位120語なので、それ以外の言葉は「言葉を探す」で見られます。",
   "党首討論の各回: 人ごとの言葉は、その回にその人の発言によく出て、党首討論全体ではあまり出ない語を8つ並べたものです（要約ではありません）。主張の中身は会議録の原文で確かめてください。",
+  "議論の天気図: 全会議の発言を、言葉の組み合わせ（NMF）で話題に自動で分けています。どの委員会でも同じように出る言葉（話し方・手続きの言葉）は除いてから分けます。1つの発言は複数の話題に割り振られます。勢い＝直近12か月の割合 ÷ 1〜4年前の割合の平均。",
   "注意: 言葉の多さは、その話題への賛否や重視の度合いを示しません。批判のために多く使われる言葉もあります。この図は「何がどれだけ話されたか」を淡々と並べるもので、因果関係や評価は付けていません。",
 ].map((t) => `<li>${esc(t)}</li>`).join("");
+// ---- 議論の天気図（data/book/topics.json） ----
+const WX = __TOPICS__;
+if (!WX) $("#weather").hidden = true;
+else {
+  const WT = WX.topics.map((t) => ({ ...t, name: t.w.slice(0, 3).join("・") }));
+  let wsel = [...WT].sort((a, b) => b.mom - a.mom)[0].id;
+  const byId = (id) => WT.find((t) => t.id === id);
+  const fx = (m) => `×${Math.exp(m).toFixed(2)}`;
+  $("#wsub").textContent = `全会議の発言を、言葉の組み合わせから${WX.k}の話題に自動で分け、直近12か月（${WX.cur_from}〜${WX.months.at(-1)}）にどれだけ話されたかと、1〜4年前（${WX.base_from}〜${WX.base_to}）と比べた増減を並べたもの。話題の名前は代表する言葉を並べたもので、人が名付けたものではありません。`;
+  $("#wnote").textContent = `注意: 会議録は会議の数週間後に公開されるため、直近（${WX.provisional_from}以降）はまだ出そろっていないことがあり、割合や勢いが後から変わります。話題の大きさや勢いは「どれだけ話されたか」で、その話題への賛否や、よい・わるいを示しません。話題は毎回の更新で少しずつ学び直し、前回の話題と対応づけて番号を保っています。`;
+  const wdraw = () => {
+    const el = $("#wchart"), W = el.clientWidth || 640, H = Math.min(520, Math.max(360, W * 0.72)), m = { t: 14, r: 12, b: 34, l: 42 };
+    const lx = (v) => Math.log(Math.max(v, 0.05));
+    const xs = WT.flatMap((t) => [lx(t.now), lx(t.was)]), ys = WT.flatMap((t) => [t.mom, t.mom_was]);
+    const x0 = Math.min(...xs) - .1, x1 = Math.max(...xs) + .1, y0 = Math.min(...ys, -.3) - .08, y1 = Math.max(...ys, .3) + .08;
+    const X = (v) => m.l + (lx(v) - x0) / (x1 - x0) * (W - m.l - m.r), Y = (v) => m.t + (1 - (v - y0) / (y1 - y0)) * (H - m.t - m.b);
+    let g = "";
+    for (const r of [0.5, 0.75, 1, 1.5, 2]) { const v = Math.log(r); if (v < y0 || v > y1) continue; g += `<line class="gridline" x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" ${r === 1 ? 'stroke="var(--line)" stroke-width="1.5"' : ""}/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">×${r}</text>`; }
+    for (const p of [0.5, 1, 2, 4]) if (lx(p) >= x0 && lx(p) <= x1) g += `<text x="${X(p)}" y="${H - 18}" text-anchor="middle">${p}%</text>`;
+    g += `<text x="${m.l}" y="${H - 3}">← あまり話されていない</text><text x="${W - m.r}" y="${H - 3}" text-anchor="end">多く話されている →</text><text x="${W - m.r}" y="${m.t + 10}" text-anchor="end">↑ 1〜4年前より多い</text><text x="${W - m.r}" y="${H - m.b - 6}" text-anchor="end">↓ 1〜4年前より少ない</text>`;
+    g += WT.map((t) => `<line x1="${X(t.was)}" y1="${Y(t.mom_was)}" x2="${X(t.now)}" y2="${Y(t.mom)}" stroke="${t.id === wsel ? "var(--accent)" : "var(--faint)"}" stroke-width="${t.id === wsel ? 2 : 1}" stroke-opacity="${t.id === wsel ? 1 : .5}"/>`).join("");
+    g += WT.map((t) => `<circle data-t="${t.id}" cx="${X(t.now)}" cy="${Y(t.mom)}" r="${t.id === wsel ? 7 : 5}" fill="${t.id === wsel ? "var(--accent)" : "var(--faint)"}" fill-opacity=".9" stroke="var(--surface)" stroke-width="1.5" style="cursor:pointer"/>`).join("");
+    const show = new Set([wsel, ...[...WT].sort((a, b) => b.mom - a.mom).slice(0, 6).map((t) => t.id), ...[...WT].sort((a, b) => a.mom - b.mom).slice(0, 5).map((t) => t.id), ...[...WT].sort((a, b) => b.now - a.now).slice(0, 3).map((t) => t.id)]);
+    const placed = [];
+    for (const id of show) { const t = byId(id), lab = t.w.slice(0, 2).join("・"), w = lab.length * 11, x = Math.min(X(t.now) + 8, W - w - 4), y = Y(t.mom) + 4;
+      if (placed.some((p) => Math.abs(p.y - y) < 13 && x < p.x + p.w && x + w > p.x)) continue; placed.push({ x, y, w });
+      g += `<text class="wl" x="${x}" y="${y}" ${id === wsel ? 'style="font-weight:700"' : ""} pointer-events="none">${esc(lab)}</text>`; }
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">${g}</svg>`;
+    el.querySelectorAll("circle[data-t]").forEach((c) => { const t = byId(+c.dataset.t);
+      c.onmousemove = (e) => showTip(`<b>${esc(t.w.slice(0, 5).join("・"))}</b><div>直近12か月 ${t.now.toFixed(2)}%・1〜4年前の${fx(t.mom)}</div><div class="sig">半年前 ${t.was.toFixed(2)}%・${fx(t.mom_was)}</div>`, e);
+      c.onmouseleave = hideTip; c.onclick = () => { wsel = t.id; wall(); }; });
+  };
+  const wlists = () => {
+    const mx = Math.max(...WT.map((t) => Math.abs(t.mom)));
+    const row = (t, col) => `<div class="rk ${t.id === wsel ? "on" : ""}" data-t="${t.id}"><span>${esc(t.name)}</span><span class="b" style="width:${Math.abs(t.mom) / mx * 80}px;background:var(${col})"></span><span class="x">${fx(t.mom)}</span></div>`;
+    $("#wup").innerHTML = [...WT].sort((a, b) => b.mom - a.mom).slice(0, 10).map((t) => row(t, "--accent")).join("");
+    $("#wdown").innerHTML = [...WT].sort((a, b) => a.mom - b.mom).slice(0, 10).map((t) => row(t, "--s2")).join("");
+    $$("#weather .rk").forEach((r) => (r.onclick = () => { wsel = +r.dataset.t; wall(); $("#wdetail").scrollIntoView({ behavior: "smooth", block: "nearest" }); }));
+  };
+  const wdetail = () => {
+    const t = byId(wsel), S = t.series, MW = 300, MH = 120, mx = Math.max(...S) || 1, n = S.length;
+    const px = (i) => (i / (n - 1) * MW).toFixed(1), py = (v) => (MH - 18 - v / mx * (MH - 28)).toFixed(1);
+    const pv = WX.months.indexOf(WX.provisional_from);
+    let ax = pv > 0 ? `<rect x="${px(pv)}" y="0" width="${MW - px(pv)}" height="${MH - 16}" fill="var(--chip)"><title>会議録が出そろっていない可能性がある月</title></rect>` : "";
+    WX.months.forEach((mo, i) => { if (mo.endsWith("-12") && +mo.slice(0, 4) % 2 === 0) ax += `<text x="${px(i)}" y="${MH - 3}" text-anchor="middle" font-size="10">’${mo.slice(2, 4)}</text>`; });
+    const sc = WX.scopes.map((s, j) => ({ s, c: t.cur[j] / WX.n_cur * 100, p: t.base[j] / WX.n_base * 100 })).filter((x) => x.c + x.p > 0).sort((a, b) => b.c - a.c).slice(0, 8);
+    const smx = Math.max(...sc.flatMap((x) => [x.c, x.p])) || 1;
+    $("#wdetail").innerHTML = `<h3>${esc(t.name)}</h3><div>${t.w.map((w) => `<span class="chip">${esc(w)}</span>`).join("")}</div>
+      <p style="margin:8px 0 0">直近12か月は発言の${t.now.toFixed(2)}%（1〜4年前の${fx(t.mom)}）。</p>
+      <h4>発言に占める割合の推移（12か月の移動合計）</h4><div class="mini"><svg viewBox="0 0 ${MW} ${MH}" height="${MH}">${ax}<polyline points="${S.map((v, i) => px(i) + "," + py(v)).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2"/></svg></div>
+      <p class="sig">灰色の帯は会議録が出そろっていない可能性がある月。</p>
+      <h4>どこで話されているか</h4><p class="sig">全発言に占める、その範囲でのこの話題の割合。<span style="color:var(--accent)">■</span>直近12か月 <span style="color:var(--faint)">■</span>1〜4年前</p>
+      ${sc.map((x) => `<div class="cm"><span>${esc(x.s)}</span><span class="bb"><i class="c" style="width:${x.c / smx * 100}%"></i><i class="p" style="width:${x.p / smx * 100}%"></i></span><span class="sig" style="text-align:right">${x.c.toFixed(2)}%</span></div>`).join("")}`;
+  };
+  const wall = () => { wdraw(); wlists(); wdetail(); };
+  wall(); addEventListener("resize", () => { clearTimeout(window._wr); window._wr = setTimeout(wdraw, 150); });
+}
+
 // ---- 党首討論の各回 ----
 const DEB = __DEBATES__;
 function renderDebates() {
