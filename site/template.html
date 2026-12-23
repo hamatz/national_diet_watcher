@@ -82,7 +82,7 @@ table.hm td { min-width:34px; height:22px; text-align:center; border-radius:3px;
 </style></head><body><div class="wrap">
 <h1>国会 キーワード図鑑 <span class="sig">試作</span></h1>
 <div class="meta" id="meta"></div>
-<div class="scopes"><div class="seg" id="scope"></div><label>委員会 <select id="scopeSel"></select></label></div>
+<div class="scopes"><div class="seg" id="scope"></div><label>委員会・審査会 <select id="scopeSel"></select></label></div>
 <section class="card">
   <div class="head"><div><h2 id="ttl">言葉の長い動き</h2><p class="sub" id="sub"></p></div>
     <div class="seg" id="mode">
@@ -322,21 +322,24 @@ function setScope(sc) {
   $$("#scope button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.s === sc));
   $("#scopeSel").value = COMM.includes(sc) ? sc : ""; $("#scopeSel").dataset.on = COMM.includes(sc) ? "1" : "";
   const g = {}; (D.sources || []).forEach((x) => (g[x.kind] ??= []).push(x.scope));
-  const what = Object.entries(g).map(([k, cs]) => k === "常任委員会" ? `常任委員会（${cs.join("、")}）` : k === "予算委員会" ? "予算委員会（分科会・公聴会を除く）" : k).join("、") || sc;
+  const what = Object.entries(g).map(([k, cs]) => ["常任委員会", "特別委員会", "審査会"].includes(k) ? `${k}（${cs.join("、")}）` : k === "予算委員会" ? "予算委員会（分科会・公聴会を除く）" : k).join("、") || sc;
   $("#meta").textContent = `国会会議録検索システム（国立国会図書館）の衆参の${what}、${D.years[0]}年1月〜${D.last}。議長・委員長の発言と短い発言を除いた${D.n.toLocaleString()}件の発言から集計。${D.n < 10000 ? "発言が少ないため、一般的な言葉も多く出ます（参考）。総理大臣ごとの特徴が見やすい範囲です。" : ""}`;
   render(); renderDebates();
 }
 const kindOf = (k) => { const ks = new Set((ALL[k].sources || []).map((x) => x.kind)); return ks.size === 1 ? [...ks][0] : ""; };
-const MAIN = SCOPES.filter((k) => kindOf(k) !== "常任委員会"), COMM = SCOPES.filter((k) => kindOf(k) === "常任委員会");
+const TOP_KINDS = ["", "本会議", "予算委員会", "党首討論"];   // ボタンで並べる範囲（"" は全体）。ほかは区分ごとに一覧から選ぶ
+const MAIN = SCOPES.filter((k) => TOP_KINDS.includes(kindOf(k))), COMM = SCOPES.filter((k) => !TOP_KINDS.includes(kindOf(k)));
 $("#scope").innerHTML = MAIN.map((k) => `<button data-s="${esc(k)}" aria-pressed="false">${esc(k)}</button>`).join("");
-$("#scopeSel").innerHTML = `<option value="">一覧から選ぶ</option>` + COMM.map((k) => `<option value="${esc(k)}">${esc(k)}</option>`).join("");
+const byKind = {}; COMM.forEach((k) => (byKind[kindOf(k)] ??= []).push(k));
+$("#scopeSel").innerHTML = `<option value="">一覧から選ぶ</option>` + Object.entries(byKind).map(([kd, ks]) =>
+  `<optgroup label="${esc(kd)}">${ks.map((k) => `<option value="${esc(k)}">${esc(k)}（${ALL[k].n.toLocaleString()}）</option>`).join("")}</optgroup>`).join("");
 $("#scopeSel").parentNode.hidden = !COMM.length;
 $("#scopeSel").addEventListener("change", (e) => { if (e.target.value) setScope(e.target.value); });
 $("#scope").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setScope(b.dataset.s); });
 $("#mode").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { mode = b.dataset.mode; render(); } });
 let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 150); });
 $("#about").innerHTML = [
-  "データ: 国会会議録検索システムの API で取得した衆議院・参議院の会議の発言。取り込んでいるのは本会議・予算委員会・主要な常任委員会（衆参で名前の違う委員会はまとめています）・党首討論で、一覧は config/meetings.tsv にあります。「全体」はそのすべての合計です。議長・副議長・委員長・党首討論の会長の発言と、短い手続き的な発言（本会議は200字未満、委員会は100字未満）は除いています。委員会では、官僚（政府参考人）の答弁も「政府」に含め、参考人・公述人の発言は会派の比較から除いています。",
+  "データ: 国会会議録検索システムの API で取得した衆議院・参議院の会議の発言。取り込んでいるのは本会議・予算委員会・主要な常任委員会・決算と行政監視の委員会（衆参で名前の違う委員会はまとめています）・特別委員会（会期ごとに名前が変わるので、名前の言葉で「政治改革・選挙」「災害・復興」などにまとめています。規則は config/committee_groups.tsv）・憲法審査会・党首討論で、一覧は config/meetings.tsv にあります。「全体」はそのすべての合計です。議長・副議長・委員長・党首討論の会長の発言と、短い手続き的な発言（本会議は200字未満、委員会は100字未満）は除いています。委員会では、官僚（政府参考人）の答弁も「政府」に含め、参考人・公述人の発言は会派の比較から除いています。",
   "語: 日本語を単語に分け（形態素解析）、名詞のつながり（「物価高騰」「少子化対策」など）とその中の名詞を数えています。同じ発言の中で何回出ても1回と数えます。人名と会派名、どの年にも同じように使われる一般的な語（「必要」「対策」など）は除いています。",
   `分類: 熱かった年数が${D.rules.long_years}年以上で今の勢いが50%以上なら「定番」、それ未満なら「下火」。${D.rules.long_years}年未満で50%以上なら「新興」、それ未満なら「一過性」。区切りは目安です。`,
   "総理大臣: 外部の一覧ではなく、会議録で「内閣総理大臣」として発言した人と日付から割り出しています。帯の境目は、次の総理がこの範囲の会議で初めて発言した日です（実際の就任日とは数週間ずれることがあります）。",

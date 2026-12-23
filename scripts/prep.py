@@ -25,7 +25,7 @@ from sys import intern
 
 from pathlib import Path
 
-from common import CONFIG, MEETINGS, RAW, WORK, family, read_parties
+from common import CONFIG, MEETINGS, RAW, WORK, family, read_parties, scope_for
 from terms import terms
 
 CACHE = WORK / "terms_cache"
@@ -137,7 +137,7 @@ def main():
                 t = sorted(terms(sp))
             # 同じ語を 1 つの文字列にまとめ、タプルで持つ（件数が増えてもメモリと pickle を小さく保つ）
             out.append((r["date"], family(r.get("speakerGroup"), pos, role, parties), r["speaker"],
-                        pos, r.get("speakerGroup"), tuple(intern(x) for x in t), cfg["kind"], cfg["scope"]))
+                        pos, r.get("speakerGroup"), tuple(intern(x) for x in t), cfg["kind"], scope_for(cfg, r.get("nameOfMeeting") or meeting)))
     WORK.mkdir(parents=True, exist_ok=True)
     with open(WORK / "speeches.pkl", "wb") as f:
         pickle.dump(out, f, protocol=pickle.HIGHEST_PROTOCOL)

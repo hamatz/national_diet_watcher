@@ -286,9 +286,9 @@ def build(scope: str, show_candidates: bool = False) -> dict | None:
 
 def sources(S) -> list[dict]:
     """範囲に入っている会議（範囲・委員会と発言数）。config/meetings.tsv の順。"""
-    order = list(dict.fromkeys((m["kind"], m["scope"]) for m in MEETINGS.values()))
     c = collections.Counter((s[6], s[7]) for s in S)
-    return [{"kind": k, "scope": sc, "n": c[(k, sc)]} for k, sc in order if c[(k, sc)]]
+    order = {sc: i for i, sc in enumerate(SCOPES)}
+    return [{"kind": k, "scope": sc, "n": n} for (k, sc), n in sorted(c.items(), key=lambda kv: order.get(kv[0][1], 999))]
 
 
 def main():

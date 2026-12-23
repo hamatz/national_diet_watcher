@@ -14,6 +14,7 @@
   （既定 2: 今月と先月）だけ取り直します。会議録は会議の数週間後に公開されるため、先月分も取り直します。
   途中で止めても、もう一度実行すれば続きから取ります。
 - 会議名は config/meetings.tsv の名前と完全に一致するものだけ保存する（API の検索は部分一致のため）。
+  「部分」の行（特別委員会）は、その名前を含む会議をすべて data/raw/<会議名>/ に保存する（実際の会議名は各行に残る）。
 - 中身が変わらない月はファイルを書き換えません（gzip の時刻も 0 に固定し、Git の差分が出ないようにする）。
 - サーバーに負担をかけないよう、1 リクエストごとに 1.5 秒待ちます（全期間の初回取得は会議ごとに数十分〜数時間）。
 - 取得できなかったときは終了コード 1 で止まります（保存済みのファイルはそのまま）。
@@ -33,6 +34,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import MEETINGS, RAW  # noqa: E402
+
+PARTIAL = {m for m, c in MEETINGS.items() if c["partial"]}   # 名前を含む会議をすべて保存する（特別委員会）
 
 API = "https://kokkai.ndl.go.jp/api/speech"
 UA = "national-diet-watcher/0.2 (https://github.com/hamatz; research, 1.5s interval)"
@@ -92,7 +95,9 @@ def fetch_month(meeting: str, y: int, m: int, refresh: bool) -> str | None:
             if r.get("speechOrder") == 0:   # 会議録の冒頭情報（発言ではない）
                 continue
             name = r.get("nameOfMeeting") or ""
-            if any(x in name for x in SKIP_MEETING) or (name and name != meeting):
+            if any(x in name for x in SKIP_MEETING):
+                continue
+            if name and (meeting not in name if meeting in PARTIAL else name != meeting):
                 continue
             rows.append({k: r.get(k) for k in KEEP})
         nxt = d.get("nextRecordPosition")

@@ -14,19 +14,49 @@ CONFIG = ROOT / "config"
 
 
 def read_meetings() -> dict[str, dict]:
-    """config/meetings.tsv: 会議名 → {kind: 区分, scope: 範囲, min_len: 短い発言の基準}（書いた順）。"""
+    """config/meetings.tsv: 会議名 → {kind: 区分, scope: 範囲, min_len: 短い発言の基準, partial: 部分一致}（書いた順）。"""
     out = {}
     for line in (CONFIG / "meetings.tsv").read_text(encoding="utf-8").splitlines():
         if line.strip() and not line.startswith("#"):
-            kind, scope, name, min_len = [x.strip() for x in line.split("\t")]
-            out[name] = {"kind": kind, "scope": scope, "min_len": int(min_len)}
+            cols = [x.strip() for x in line.split("\t")]
+            kind, scope, name, min_len = cols[:4]
+            out[name] = {"kind": kind, "scope": scope, "min_len": int(min_len),
+                         "partial": len(cols) > 4 and cols[4] == "部分"}
     return out
+
+
+GROUP_OTHER = "特別委員会（その他）"
+
+
+def read_groups() -> list[tuple[str, str]]:
+    """config/committee_groups.tsv: 会議名に含む文字列 → 範囲（上から順に判定）。"""
+    rows = []
+    for line in (CONFIG / "committee_groups.tsv").read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.startswith("#"):
+            k, v = line.split("\t")
+            rows.append((k.strip(), v.strip()))
+    return rows
 
 
 # 取り込む会議（会議名 → 設定）と、ページで切り替える範囲（"全体" はすべての会議の合算）
 MEETINGS = read_meetings()
+GROUPS = read_groups()
 ALL_SCOPE = "全体"
-SCOPES = [ALL_SCOPE] + list(dict.fromkeys(m["scope"] for m in MEETINGS.values()))
+
+
+def scope_for(cfg: dict, name: str) -> str:
+    """発言の範囲。部分一致の会議（特別委員会）は、実際の会議名を committee_groups.tsv で振り分ける。"""
+    if not cfg["partial"]:
+        return cfg["scope"]
+    for k, v in GROUPS:
+        if k in name:
+            return v
+    return GROUP_OTHER
+
+
+SCOPES = [ALL_SCOPE] + list(dict.fromkeys(
+    sc for m in MEETINGS.values()
+    for sc in ([v for _, v in GROUPS] + [GROUP_OTHER] if m["partial"] else [m["scope"]])))
 
 
 def read_list(name: str) -> set[str]:

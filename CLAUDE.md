@@ -38,7 +38,8 @@ python3 scripts/fetch_kokkai.py [--meeting 予算委員会]   # Actions（直近
 ## データの形
 
 - data/raw/<会議名>/YYYY-MM.jsonl.gz: 1 行 1 発言（API の speechRecord から一部の項目）
-- config/meetings.tsv: 取り込む会議（範囲・委員会・API の会議名・短い発言の基準）。保存先は data/raw/<会議名>/
+- config/meetings.tsv: 取り込む会議（区分・範囲・API の会議名・短い発言の基準・一致）。保存先は data/raw/<会議名>/。
+  「部分」の行（特別委員会）は名前を含む会議をまとめて保存し、範囲は config/committee_groups.tsv で会議ごとに決める（common.scope_for）
 - data/work/speeches.pkl: タプル (date, family, speaker, position, speakerGroup, terms, scope, committee) のリスト。
   scope・committee は meetings.tsv の範囲と委員会
 - 範囲は「全体」＋ meetings.tsv の範囲。発言 300 件未満の範囲は作らない。1 万件未満は最少件数を比例して下げる
