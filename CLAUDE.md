@@ -50,6 +50,9 @@ python3 scripts/fetch_kokkai.py [--meeting 予算委員会]   # Actions（直近
   分け方は FNV-1a % 128（build_search.py とページの JS で同じ計算）
 - data/book/topics.json: 議論の天気図（months, scopes, topics[]（id, match, w[10], now, mom, was, mom_was, series[], cur[], base[]）,
   n_cur, n_base, cur_from, base_from, base_to, provisional_from）。topics_model.json は次回の学び直しの出発点（Git に入れる）
+- data/book/bills.json: last, session, cover{院|会議: 今の国会の会議録の最終日}, bills[]（n 名前, w 提出, f・t 期間, s 国会回次, p 両院で可決,
+  sp 賛否が割れた 1/0/null, wd 撤回, a 衆・b 参{d 日数, k 発言, cm 委員会, v[日付, 方法, 賛成, 反対, 結果], r 委員会の賛否,
+  st 記録の状態 ok/missing/skip/outside/pending, l 会議録の該当箇所}）。`__BILLS__` に入る。判定は build_bills.py の judge()
 - site/template.html の `__DATA__` に {範囲: book JSON}、`__DEBATES__` に党首討論の各回、`__TOPICS__` に天気図が入る
 - build_topics.py は numpy・scipy・scikit-learn が要る（Mac 上の Claude 用 VM にはないので、コンテナで回した）
 

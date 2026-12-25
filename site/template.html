@@ -79,8 +79,31 @@ table.hm td { min-width:34px; height:22px; text-align:center; border-radius:3px;
 .deb a { color:var(--accent); font-size:12px; margin-right:6px; display:inline-block; }
 .deb td.l { max-width:220px; line-height:1.9; }
 @media (max-width:600px) { .deb tr { display:grid; padding:6px 0; border-top:1px solid var(--grid); } .deb td { border:0; padding:2px 0; } }
+.tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:10px 0 14px; }
+.tabs button { font:inherit; font-size:14px; border:0; background:none; color:var(--muted); padding:8px 14px; min-height:40px; cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; }
+.tabs button[aria-selected="true"] { color:var(--ink); font-weight:600; border-bottom-color:var(--ink); }
+[hidden] { display:none !important; }
+.bctl { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin-bottom:10px; }
+.bctl label { font-size:12.5px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+#bq { width:min(100%, 300px); }
+.bst { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
+.bst b { display:block; font-size:22px; line-height:1.3; font-variant-numeric:tabular-nums; }
+.bill { border-top:1px solid var(--line); padding:10px 0; }
+.bill h3 { margin:0; font-size:14px; line-height:1.5; }
+.btag { display:inline-block; font-size:11.5px; border:1px solid var(--line); background:var(--chip); border-radius:999px; padding:0 8px; margin:3px 4px 0 0; }
+.btag.sp { background:transparent; border-color:var(--s2); }
+.bh { display:grid; grid-template-columns:1fr 1fr; gap:6px 20px; margin-top:6px; font-size:12.5px; }
+@media (max-width:640px) { .bh { grid-template-columns:minmax(0,1fr); } }
+.bh .num { font-variant-numeric:tabular-nums; }
+.bh .b { height:5px; border-radius:3px; background:var(--faint); margin:3px 0; }
+.lnk { font:inherit; color:inherit; background:none; border:0; padding:0; text-align:left; cursor:pointer; text-decoration:underline; text-decoration-color:var(--faint); text-underline-offset:3px; }
+.lack { border:1px dashed var(--faint); border-radius:6px; padding:4px 8px; margin-top:4px; font-size:12px; }
+.bill details { font-size:12px; margin-top:4px; } .bill summary { cursor:pointer; color:var(--muted); }
+.bill a { color:var(--accent); margin-right:10px; display:inline-block; }
 </style></head><body><div class="wrap">
 <h1>国会 キーワード図鑑 <span class="sig">試作</span></h1>
+<div class="tabs" role="tablist"><button role="tab" id="tab-words" aria-controls="p-words" aria-selected="true">言葉と話題</button><button role="tab" id="tab-bills" aria-controls="p-bills" aria-selected="false">法案ごとの審議</button></div>
+<div id="p-words" role="tabpanel" aria-labelledby="tab-words">
 <div class="meta" id="meta"></div>
 <div class="scopes"><div class="seg" id="scope"></div><label>委員会・審査会 <select id="scopeSel"></select></label></div>
 <section class="card">
@@ -109,6 +132,22 @@ table.hm td { min-width:34px; height:22px; text-align:center; border-radius:3px;
   <div id="sugg"></div><div id="sres"></div>
 </section>
 <section class="card"><h2>このページについて</h2><ul class="about" id="about"></ul></section>
+</div>
+<div id="p-bills" role="tabpanel" aria-labelledby="tab-bills" hidden>
+<div class="meta" id="bmeta"></div>
+<section class="card" id="black"><div class="head"><div><h2>審議の記録がまだそろっていない法案</h2><p class="sub">本会議では採決されたのに、委員会の会議録がまだ公開されていないとみられるもの（今の国会）。審議の量は実際より少なく出ます。名前を選ぶと下に詳しく出ます。</p></div></div><div id="blackl"></div></section>
+<section class="card"><h2>両院で可決された法案の、委員会での審議</h2><div class="bst" id="bst" style="margin-top:8px"></div></section>
+<section class="card">
+  <div class="bctl"><input id="bq" type="search" placeholder="法案の名前で探す（例: 選挙、消費税）" autocomplete="off" aria-label="法案の名前で探す">
+    <label>採決 <select id="bf-p"><option value="p">両院で可決</option><option value="all">すべて</option><option value="n">両院の可決がそろっていない</option></select></label>
+    <label>賛否 <select id="bf-s"><option value="all">すべて</option><option value="1">割れた</option><option value="0">全会一致</option></select></label>
+    <label>提出 <select id="bf-w"><option value="all">すべて</option><option value="g">内閣</option><option value="m">議員・委員長など</option></select></label>
+    <label>年 <select id="bf-y"></select></label>
+    <label>並べ方 <select id="bf-o"><option value="new">新しい順</option><option value="few">委員会の発言が少ない順</option><option value="many">委員会の発言が多い順</option></select></label></div>
+  <p class="sig" id="bcount" aria-live="polite"></p><div id="blist"></div><button class="btn" id="bmore">さらに表示</button>
+</section>
+<section class="card"><h2>数え方と注意</h2><ul class="about" id="babout"></ul></section>
+</div>
 <p class="sig" id="foot">__FOOT__</p>
 </div><div id="tip"></div>
 <script>
@@ -467,5 +506,83 @@ $("#q").addEventListener("input", () => { loadIndex().then(suggest); });
 $("#q").addEventListener("keydown", (e) => { if (e.key === "Enter") { const b = $("#sugg button"); if (b) { $("#q").value = b.dataset.q; showWord(b.dataset.q); } } });
 $("#sugg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { $("#q").value = b.dataset.q; showWord(b.dataset.q); } });
 
+// ---- 法案ごとの審議（data/book/bills.json） ----
+const BL = __BILLS__;
+if (!BL) $("#tab-bills").hidden = true;
+else {
+  const HS = { a: "衆議院", b: "参議院" }, now = BL.session;
+  const md = (d) => `${+d.slice(0, 4)}年${+d.slice(5, 7)}月${+d.slice(8, 10)}日`;
+  const tot = (b) => b.a.k + b.b.k, days = (b) => b.a.d + b.b.d;
+  const bad = (x) => x.st === "missing" || x.st === "outside";
+  const lacking = (b) => bad(b.a) || bad(b.b);                                  // 審議の量が実際より少ない
+  const recentLack = (b) => b.s === now && (b.a.st === "missing" || b.b.st === "missing");
+  const noReview = (b) => b.a.st === "skip" && b.b.st === "skip";
+  const until = (h, c) => BL.cover[`${HS[h]}|${c}`];
+  const voteText = (x) => { if (!x.v) return ""; const [d, how, y, n, r] = x.v;
+    return `${md(d)} 本会議で${r}（${how === "投票" && y != null ? `投票 賛成${y}・反対${n}` : how === "起立" ? "起立採決" : how === "起立総員" ? "全員起立" : how}）`; };
+  const lackText = (b, h) => {
+    const x = b[h]; if (x.st === "outside") return `審査した${esc(x.com)}は取り込んでいないため、審議の量が出ません。`;
+    if (x.st === "missing") {
+      if (b.s !== now) return x.novote ? "委員会の採決の記録を会議録から読み取れませんでした。審議の量が実際より少ない可能性があります。" : "審議の途中の会議録が抜けています。審議の量は実際より少なくなっています。";
+      const c = x.com || x.cm[0] || "委員会", u = until(h, c);
+      return `${esc(c)}の会議録は、${u ? `${md(u)}の分までしかなく、` : "まだなく、"}${x.novote ? "採決した日の分が入っていません" : "途中の分が抜けています"}。`;
+    }
+    if (x.st === "pending" && b.s === now && !b.wd) { const c = x.cm[0], u = until(h, c || "本会議");
+      return `本会議の採決は会議録にありません（まだ審議中か、未公開）。${u ? `${esc(c || "本会議")}の会議録は${md(u)}の分まであります。` : ""}`; }
+    return ""; };
+  const row = (b, mx) => {
+    const tag = (t, c = "") => `<span class="btag ${c}">${esc(t)}</span>`;
+    const who = { 内閣: "内閣提出", 議員: "議員提出" }[b.w] || b.w;
+    const half = (h) => { const x = b[h], lt = lackText(b, h);
+      const body = x.st === "skip" ? `<div>委員会の審査なし</div>` : x.d || x.st === "ok" ? `<div class="num">委員会 ${x.d}日・${x.k.toLocaleString()}発言${bad(x) ? " 以上" : ""}${x.w > 1 ? `<span class="sig">（最大${x.w}法案を一括して審議）</span>` : ""}</div><div class="b" style="width:${Math.max(1, Math.min(100, Math.sqrt(x.k / mx) * 100))}%"></div>` : "";
+      return `<div><b>${HS[h]}</b>${body}<div class="sig">${[(x.cm.length ? x.cm : x.com ? [x.com] : []).map(esc).join("、"), x.r ? `委員会は${esc(x.r)}` : ""].filter(Boolean).join("・")}</div><div class="sig">${voteText(x)}</div>${lt ? `<div class="lack">${lt}</div>` : ""}</div>`; };
+    const ln = [["a", "衆"], ["b", "参"]].flatMap(([h, s]) => b[h].l.map((l) => `<a href="https://kokkai.ndl.go.jp/txt/${esc(l)}" target="_blank" rel="noopener">${s} ${l.slice(13, 17)}-${l.slice(17, 19)}-${l.slice(19, 21)}</a>`));
+    return `<div class="bill"><h3>${esc(b.n)}</h3>${who ? tag(who) : ""}${b.wd ? tag("撤回") : b.p ? tag("両院で可決") : ""}${b.sp === 1 ? tag("賛否が割れた", "sp") : b.sp === 0 ? tag("全会一致") : ""}${b.mix ? tag("同じ名前の別の法案が混ざっている可能性") : ""}
+      <div class="bh">${half("a")}${half("b")}</div>${ln.length ? `<details><summary>委員会の会議録の原文（${ln.length}件）</summary>${ln.join("")}</details>` : ""}</div>`; };
+  const mx = Math.max(...BL.bills.map((b) => Math.max(b.a.k, b.b.k)), 1);
+  $("#bmeta").textContent = `2015年から${md(BL.last)}までの会議録から取り出した${BL.bills.length.toLocaleString()}件の法案。委員会で話された量と、委員会・本会議の採決を並べています。`;
+  const lk = BL.bills.filter(recentLack);
+  $("#black").hidden = !lk.length;
+  $("#blackl").innerHTML = lk.map((b, i) => `<div class="bill"><h3><button class="lnk" data-i="${i}">${esc(b.n)}</button></h3>${["a", "b"].filter((h) => b[h].st === "missing").map((h) => `<div class="sig">${HS[h]}: ${voteText(b[h])}。${lackText(b, h)}</div>`).join("")}</div>`).join("");
+  $("#blackl").addEventListener("click", (e) => { const t = e.target.closest("[data-i]"); if (!t) return;
+    for (const id of ["bf-p", "bf-s", "bf-w", "bf-y"]) $("#" + id).value = "all"; $("#bf-o").value = "new"; $("#bq").value = lk[t.dataset.i].n; draw(); $("#bcount").scrollIntoView({ block: "center" }); });
+  const med = (a) => { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0; };
+  const full = BL.bills.filter((b) => b.p && !lacking(b) && !noReview(b));
+  $("#bst").innerHTML = [["賛否が割れた法案", 1], ["全会一致の法案", 0]].map(([t, v]) => { const x = full.filter((b) => b.sp === v);
+    return `<div><span class="sig">${t}</span><b>${x.length.toLocaleString()}件</b><span class="sig">両院の委員会を合わせた中央値 ${med(x.map(days))}日・${Math.round(med(x.map(tot))).toLocaleString()}発言</span></div>`; }).join("") +
+    `<div class="sig">記録が欠けている法案と、両院とも委員会の審査がない法案（国会議員の秘書の給与など）は除いています。</div>`;
+  $("#bf-y").innerHTML = `<option value="all">すべて</option>` + [...new Set(BL.bills.map((b) => b.t.slice(0, 4)))].sort().reverse().map((y) => `<option>${y}</option>`).join("");
+  let shown = 30;
+  const draw = () => {
+    const q = $("#bq").value.trim(), p = $("#bf-p").value, s = $("#bf-s").value, w = $("#bf-w").value, y = $("#bf-y").value, o = $("#bf-o").value;
+    let xs = BL.bills.filter((b) => (!q || b.n.includes(q)) && (p === "all" || (p === "p") === !!b.p) && (s === "all" || b.sp === +s) && (w === "all" || (w === "g") === (b.w === "内閣")) && (y === "all" || b.t.startsWith(y)));
+    let out = 0;
+    if (o === "few") { const k = xs.filter((b) => !lacking(b) && !noReview(b)); out = xs.length - k.length; xs = k; }
+    if (o !== "new") xs = [...xs].sort((a, b) => (o === "few" ? 1 : -1) * (tot(a) - tot(b) || days(a) - days(b)));
+    $("#bcount").textContent = `${xs.length.toLocaleString()}件${out ? `（ほかに${out}件は、記録が欠けているか委員会の審査がないため、この並べ方では除いています）` : ""}`;
+    $("#blist").innerHTML = xs.slice(0, shown).map((b) => row(b, mx)).join("");
+    $("#bmore").hidden = xs.length <= shown; };
+  for (const id of ["bf-p", "bf-s", "bf-w", "bf-y", "bf-o"]) $("#" + id).addEventListener("change", () => { shown = 30; draw(); });
+  $("#bq").addEventListener("input", () => { shown = 30; if ($("#bq").value.trim()) $("#bf-p").value = "all"; draw(); });
+  $("#bmore").addEventListener("click", () => { shown += 50; draw(); });
+  $("#babout").innerHTML = [
+    "委員会の審議: 委員長が「〇〇法律案を議題」と述べてから次の議題に移るまでの発言（委員長の発言と100字未満を除く）を数えています。複数の法案を一括して審議したときは、同じ発言をそれぞれの法案に数えます。",
+    "賛否: 委員会・本会議のどこかで反対があれば「賛否が割れた」としています。衆議院の起立採決は賛成と反対の人数が分かりません。",
+    "記録がそろっているかの判定: 本会議で採決された法案は、その前に委員会で採決されています。委員会の採決の記録がデータにない場合と、審議の間の会議録の号数が抜けている場合に、記録が欠けているとみなします。会議録は会議の数週間後に公開され、委員会によって遅れが違います。",
+    "委員長提出の法案は、委員会が自らまとめて提出したもので、提出した院では委員会の審査を省略します。審査なしは手続きどおりです。",
+    "「両院で可決」は両院の本会議で可決の記録があることを示します。条約・予算・決算は含みません。法案の名前は会議録から自動で取り出しているので、取りこぼしや取り違えがあり得ます。審議の途中で修正されて名前が変わった法案は、別々の法案として並びます。",
+    "審議の量は「どれだけ話されたか」です。審議が十分だったかどうかや、法案のよしあしを示すものではありません。",
+  ].map((t) => `<li>${esc(t)}</li>`).join("");
+  draw();
+}
+function setTab(t) {
+  for (const k of ["words", "bills"]) { $("#p-" + k).hidden = k !== t; $("#tab-" + k).setAttribute("aria-selected", k === t); }
+  if (t === "words") dispatchEvent(new Event("resize"));      // 隠れている間は図の幅が測れないので描き直す
+}
+for (const k of ["words", "bills"]) $("#tab-" + k).addEventListener("click", () => { history.replaceState(null, "", k === "bills" ? "#bills" : "#words"); setTab(k); });
+const tabFromHash = () => setTab(location.hash === "#bills" && BL ? "bills" : "words");
+addEventListener("hashchange", tabFromHash);
+
 setScope(scope);
+if (location.hash === "#bills") tabFromHash();
 </script></body></html>

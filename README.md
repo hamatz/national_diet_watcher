@@ -12,6 +12,8 @@
 特別委員会を話題ごとにまとめたもの、憲法審査会）で切り替え、5 つの図で見ます。
 図鑑に載らない言葉は「言葉を探す」で、どの委員会でいつ話されたかを引けます（全期間で 20 発言以上の約 7 万語）。
 党首討論では、回ごと・人ごとの言葉と会議録の原文へのリンクを並べます。
+「法案ごとの審議」タブでは、法案ごとに委員会で話された量と、委員会・本会議の採決を見られます。会議録がまだ公開されて
+いない委員会があるときは、どの委員会の何日までしか入っていないかを出します。
 「議論の天気図」では、全会議の発言を約 80 の話題に自動で分け、今どの話題が多く話され、1〜4 年前と比べて伸びているか縮んでいるかを見られます。
 取り込む会議は `config/meetings.tsv` にあります（衆参の本会議・予算委員会・主要な常任委員会・党首討論、2015 年〜）。
 
@@ -84,6 +86,7 @@ python3 scripts/prep.py          # 発言 → 語の集合（data/work/speeches.
 python3 scripts/build_book.py    # 指標の計算（data/book/<範囲>.json）
 python3 scripts/build_topics.py  # 議論の天気図（data/book/topics.json、前回の話題 topics_model.json から学び直す。数分）
 python3 scripts/build_debates.py # 党首討論の各回（data/book/党首討論_回.json）
+python3 scripts/build_bills.py   # 法案ごとの審議と採決（data/book/bills.json、20 秒ほど）
 python3 scripts/build_search.py  # 言葉を探すの索引（site/search/、約 30MB。Git には入れない）
 python3 scripts/render_site.py   # site/index.html（図鑑のデータを埋め込んだページ）
 ```

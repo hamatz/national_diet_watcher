@@ -6,5 +6,6 @@ python3 scripts/prep.py
 python3 scripts/build_book.py
 python3 scripts/build_topics.py
 python3 scripts/build_debates.py
+python3 scripts/build_bills.py
 python3 scripts/build_search.py
 python3 scripts/render_site.py
