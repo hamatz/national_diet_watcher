@@ -86,18 +86,26 @@ table.hm td { min-width:34px; height:22px; text-align:center; border-radius:3px;
 .bctl { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin-bottom:10px; }
 .bctl label { font-size:12.5px; color:var(--muted); display:flex; align-items:center; gap:6px; }
 #bq { width:min(100%, 300px); }
-.bst { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
-.bst b { display:block; font-size:22px; line-height:1.3; font-variant-numeric:tabular-nums; }
-.bill { border-top:1px solid var(--line); padding:10px 0; }
-.bill h3 { margin:0; font-size:14px; line-height:1.5; }
+.bill { border-top:1px solid var(--line); padding:12px 0; }
+.bill h3, #bdetail h3 { margin:0; font-size:14px; line-height:1.5; display:block; }
 .btag { display:inline-block; font-size:11.5px; border:1px solid var(--line); background:var(--chip); border-radius:999px; padding:0 8px; margin:3px 4px 0 0; }
 .btag.sp { background:transparent; border-color:var(--s2); }
-.bh { display:grid; grid-template-columns:1fr 1fr; gap:6px 20px; margin-top:6px; font-size:12.5px; }
-@media (max-width:640px) { .bh { grid-template-columns:minmax(0,1fr); } }
-.bh .num { font-variant-numeric:tabular-nums; }
-.bh .b { height:5px; border-radius:3px; background:var(--faint); margin:3px 0; }
+.lane { display:grid; grid-template-columns:20px minmax(0,1fr) 230px; gap:0 12px; align-items:center; margin-top:4px; font-size:12px; }
+.lane > b { font-weight:600; }
+.trk { position:relative; height:24px; margin:0 20px 0 10px; }
+.trk::before { content:""; position:absolute; left:-8px; right:-8px; top:50%; height:1px; background:var(--line); }
+.trk i { position:absolute; top:50%; transform:translate(-50%,-50%); border-radius:50%; background:var(--accent); border:1.5px solid var(--surface); box-sizing:content-box; }
+.trk i.v { width:9px; height:9px; border-radius:1px; background:var(--ink); transform:translate(-50%,-50%) rotate(45deg); }
+.trk i.v.ng { background:var(--surface); border:2px solid var(--ink); }
+.trk u { position:absolute; top:4px; bottom:4px; min-width:8px; border-radius:3px; background:repeating-linear-gradient(135deg, var(--faint) 0 1.5px, transparent 1.5px 6px); opacity:.75; }
+.axd { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums; margin:0 258px 0 32px; }
+.vb { display:flex; gap:2px; height:7px; margin-top:2px; } .vb span { border-radius:2px; min-width:2px; background:var(--faint); } .vb span + span { background:var(--s2); }
+.side .lane { grid-template-columns:20px minmax(0,1fr); } .side .lane > div:last-child { grid-column:2; } .side .axd { margin-right:0; }
+@media (max-width:700px) { .lane { grid-template-columns:20px minmax(0,1fr); } .lane > div:last-child { grid-column:2; } .axd { margin-right:0; } }
+.key { display:inline-block; vertical-align:-1px; margin-right:4px; }
+#bchart circle { cursor:pointer; } #bchart svg text.lb { fill:var(--ink); paint-order:stroke; stroke:var(--surface); stroke-width:3px; }
 .lnk { font:inherit; color:inherit; background:none; border:0; padding:0; text-align:left; cursor:pointer; text-decoration:underline; text-decoration-color:var(--faint); text-underline-offset:3px; }
-.lack { border:1px dashed var(--faint); border-radius:6px; padding:4px 8px; margin-top:4px; font-size:12px; }
+.lack { border:1px dashed var(--faint); border-radius:6px; padding:3px 8px; margin-top:6px; font-size:12px; }
 .bill details { font-size:12px; margin-top:4px; } .bill summary { cursor:pointer; color:var(--muted); }
 .bill a { color:var(--accent); margin-right:10px; display:inline-block; }
 </style></head><body><div class="wrap">
@@ -135,16 +143,22 @@ table.hm td { min-width:34px; height:22px; text-align:center; border-radius:3px;
 </div>
 <div id="p-bills" role="tabpanel" aria-labelledby="tab-bills" hidden>
 <div class="meta" id="bmeta"></div>
-<section class="card" id="black"><div class="head"><div><h2>審議の記録がまだそろっていない法案</h2><p class="sub">本会議では採決されたのに、委員会の会議録がまだ公開されていないとみられるもの（今の国会）。審議の量は実際より少なく出ます。名前を選ぶと下に詳しく出ます。</p></div></div><div id="blackl"></div></section>
-<section class="card"><h2>両院で可決された法案の、委員会での審議</h2><div class="bst" id="bst" style="margin-top:8px"></div></section>
 <section class="card">
-  <div class="bctl"><input id="bq" type="search" placeholder="法案の名前で探す（例: 選挙、消費税）" autocomplete="off" aria-label="法案の名前で探す">
-    <label>採決 <select id="bf-p"><option value="p">両院で可決</option><option value="all">すべて</option><option value="n">両院の可決がそろっていない</option></select></label>
+  <div class="head"><div><h2>反対の多さと、委員会で話された量</h2><p class="sub" id="bsub"></p></div>
+    <div class="seg" id="bmode"><button data-m="no" aria-pressed="true">反対の割合で並べる</button><button data-m="time" aria-pressed="false">時期で並べる</button></div></div>
+  <div class="bctl"><input id="bq" type="search" placeholder="法案の名前（例: 選挙、消費税）" autocomplete="off" aria-label="法案の名前で探す">
     <label>賛否 <select id="bf-s"><option value="all">すべて</option><option value="1">割れた</option><option value="0">全会一致</option></select></label>
     <label>提出 <select id="bf-w"><option value="all">すべて</option><option value="g">内閣</option><option value="m">議員・委員長など</option></select></label>
-    <label>年 <select id="bf-y"></select></label>
+    <label>年 <select id="bf-y"></select></label></div>
+  <div class="layout"><div><div id="bchart"></div><div class="legend" id="blegend"></div></div><aside class="detail side" id="bdetail"></aside></div>
+</section>
+<section class="card" id="black"><div class="head"><div><h2>会議録がまだそろっていない法案</h2><p class="sub">本会議では採決されたのに、委員会の会議録がまだ公開されていないとみられるもの（今の国会）。斜線は会議録がない期間で、審議の量は実際より少なく出ます。</p></div></div><div id="blackl"></div></section>
+<section class="card">
+  <div class="head"><div><h2>法案の一覧</h2><p class="sub">上の検索と絞り込みは、図と一覧の両方に効きます。</p></div></div>
+  <div class="bctl"><label>採決 <select id="bf-p"><option value="p">両院で可決</option><option value="all">すべて</option><option value="n">両院の可決がそろっていない</option></select></label>
     <label>並べ方 <select id="bf-o"><option value="new">新しい順</option><option value="few">委員会の発言が少ない順</option><option value="many">委員会の発言が多い順</option></select></label></div>
-  <p class="sig" id="bcount" aria-live="polite"></p><div id="blist"></div><button class="btn" id="bmore">さらに表示</button>
+  <div class="legend"><span><i class="key" style="width:10px;height:10px;border-radius:50%;background:var(--accent)"></i>委員会で審議した日（大きいほど発言が多い）</span><span><i class="key" style="width:8px;height:8px;transform:rotate(45deg);background:var(--ink)"></i>本会議で可決</span><span><i class="key" style="width:7px;height:7px;transform:rotate(45deg);border:1.5px solid var(--ink)"></i>否決</span><span>横の長さは法案ごとに、最初の審議から最後の採決まで</span></div>
+  <p class="sig" id="bcount" aria-live="polite" style="margin:8px 0"></p><div id="blist"></div><button class="btn" id="bmore">さらに表示</button>
 </section>
 <section class="card"><h2>数え方と注意</h2><ul class="about" id="babout"></ul></section>
 </div>
@@ -530,54 +544,104 @@ else {
     if (x.st === "pending" && b.s === now && !b.wd) { const c = x.cm[0], u = until(h, c || "本会議");
       return `本会議の採決は会議録にありません（まだ審議中か、未公開）。${u ? `${esc(c || "本会議")}の会議録は${md(u)}の分まであります。` : ""}`; }
     return ""; };
-  const row = (b, mx) => {
-    const tag = (t, c = "") => `<span class="btag ${c}">${esc(t)}</span>`;
-    const who = { 内閣: "内閣提出", 議員: "議員提出" }[b.w] || b.w;
-    const half = (h) => { const x = b[h], lt = lackText(b, h);
-      const body = x.st === "skip" ? `<div>委員会の審査なし</div>` : x.d || x.st === "ok" ? `<div class="num">委員会 ${x.d}日・${x.k.toLocaleString()}発言${bad(x) ? " 以上" : ""}${x.w > 1 ? `<span class="sig">（最大${x.w}法案を一括して審議）</span>` : ""}</div><div class="b" style="width:${Math.max(1, Math.min(100, Math.sqrt(x.k / mx) * 100))}%"></div>` : "";
-      return `<div><b>${HS[h]}</b>${body}<div class="sig">${[(x.cm.length ? x.cm : x.com ? [x.com] : []).map(esc).join("、"), x.r ? `委員会は${esc(x.r)}` : ""].filter(Boolean).join("・")}</div><div class="sig">${voteText(x)}</div>${lt ? `<div class="lack">${lt}</div>` : ""}</div>`; };
-    const ln = [["a", "衆"], ["b", "参"]].flatMap(([h, s]) => b[h].l.map((l) => `<a href="https://kokkai.ndl.go.jp/txt/${esc(l)}" target="_blank" rel="noopener">${s} ${l.slice(13, 17)}-${l.slice(17, 19)}-${l.slice(19, 21)}</a>`));
+  const T = (d) => Date.parse(d + "T00:00:00Z") / 864e5;
+  const dOf = (l) => `${l.slice(13, 17)}-${l.slice(17, 19)}-${l.slice(19, 21)}`;
+  const share = (x) => x.v && x.v[2] != null && x.v[2] + x.v[3] ? x.v[3] / (x.v[2] + x.v[3]) : null;
+  const mxDay = Math.max(...BL.bills.flatMap((b) => [...b.a.l, ...b.b.l].map((l) => l[1])), 1);
+  // 審議と採決を日付順に並べた帯
+  const strip = (b) => {
+    const ds = ["a", "b"].flatMap((h) => [...b[h].l.map((l) => T(dOf(l[0]))), ...(b[h].v ? [T(b[h].v[0])] : []),
+      ...(b[h].st === "missing" && b.s === now && until(h, b[h].com || b[h].cm[0]) ? [T(until(h, b[h].com || b[h].cm[0]))] : [])]);   // 欠けているときは、会議録がある最後の日から描く
+    if (!ds.length) return "";
+    const t0 = Math.min(...ds), t1 = Math.max(...ds), pos = (t) => t1 === t0 ? 50 : (t - t0) / (t1 - t0) * 100;
+    const iso = (t) => new Date(t * 864e5).toISOString().slice(0, 10);
+    const lane = (h) => { const x = b[h]; let g = "";
+      if (x.st === "pending" && !x.l.length && !x.v) return "";
+      if (x.st === "missing" && x.v) { const tv = T(x.v[0]), seen = x.l.length ? Math.max(...x.l.map((l) => T(dOf(l[0])))) : t0, u = b.s === now ? until(h, x.com || x.cm[0]) : null;
+        const s0 = pos(Math.min(tv, Math.max(seen, u ? T(u) : seen, t0))); g += `<u style="left:${s0}%;width:${Math.max(0, pos(tv) - s0)}%" title="会議録がない期間"></u>`; }
+      g += x.l.map(([l, n]) => { const r = (5 + 15 * Math.sqrt(n / mxDay)).toFixed(1); return `<i style="left:${pos(T(dOf(l))).toFixed(1)}%;width:${r}px;height:${r}px" title="${md(dOf(l))} 委員会 ${n}発言"></i>`; }).join("");
+      if (x.v) g += `<i class="v ${x.v[4] === "可決" ? "" : "ng"}" style="left:${pos(T(x.v[0])).toFixed(1)}%${x.l.some((l) => dOf(l[0]) === x.v[0]) ? ";margin-left:12px" : ""}" title="${voteText(x)}"></i>`;   // 同じ日に委員会もあれば、右にずらして重ねない
+      const s = share(x), amount = x.st === "skip" ? "委員会の審査なし" : x.d ? `${x.d}日・${x.k.toLocaleString()}発言${bad(x) ? " 以上" : ""}` : "";
+      const vote = x.v ? (s != null ? `賛成${x.v[2]}・反対${x.v[3]}` : `本会議は${{ 異議なし: "異議なし", 起立総員: "全員起立", 起立: "起立多数" }[x.v[1]] || x.v[1]}`) : "";
+      return `<div class="lane"><b>${h === "a" ? "衆" : "参"}</b><div class="trk">${g}</div><div>${[amount, x.v && x.v[4] !== "可決" ? "本会議で否決" : vote].filter(Boolean).join("　")}${s != null ? `<div class="vb" title="${voteText(x)}"><span style="flex:${x.v[2]}"></span>${x.v[3] ? `<span style="flex:${x.v[3]}"></span>` : ""}</div>` : ""}</div></div>`; };
+    return `${lane("a")}${lane("b")}<div class="axd">${t1 === t0 ? `<span style="margin:auto">${md(iso(t0))}</span>` : `<span>${md(iso(t0))}</span><span>${t1 - t0 + 1}日間</span><span>${md(iso(t1))}</span>`}</div>`; };
+  const row = (b) => {
+    const tag = (t, c = "") => `<span class="btag ${c}">${esc(t)}</span>`, who = { 内閣: "内閣提出", 議員: "議員提出" }[b.w] || b.w;
+    const lt = ["a", "b"].map((h) => [h, lackText(b, h)]).filter(([, t]) => t).map(([h, t]) => `${HS[h]}: ${t}`);
+    const more = ["a", "b"].map((h) => { const x = b[h]; return `<p><b>${HS[h]}</b> ${[(x.cm.length ? x.cm : x.com ? [x.com] : []).map(esc).join("、"), x.r ? `委員会は${esc(x.r)}` : "", x.w > 1 ? `最大${x.w}法案を一括して審議` : "", voteText(x)].filter(Boolean).join("／") || "記録なし"}<br>${x.l.map(([l, n]) => `<a href="https://kokkai.ndl.go.jp/txt/${esc(l)}" target="_blank" rel="noopener">${dOf(l)}（${n}）</a>`).join("")}</p>`; }).join("");
     return `<div class="bill"><h3>${esc(b.n)}</h3>${who ? tag(who) : ""}${b.wd ? tag("撤回") : b.p ? tag("両院で可決") : ""}${b.sp === 1 ? tag("賛否が割れた", "sp") : b.sp === 0 ? tag("全会一致") : ""}${b.mix ? tag("同じ名前の別の法案が混ざっている可能性") : ""}
-      <div class="bh">${half("a")}${half("b")}</div>${ln.length ? `<details><summary>委員会の会議録の原文（${ln.length}件）</summary>${ln.join("")}</details>` : ""}</div>`; };
-  const mx = Math.max(...BL.bills.map((b) => Math.max(b.a.k, b.b.k)), 1);
+      ${strip(b)}${lt.length ? `<div class="lack">${lt.join("<br>")}</div>` : ""}<details><summary>委員会と会議録の原文</summary>${more}</details></div>`; };
   $("#bmeta").textContent = `2015年から${md(BL.last)}までの会議録から取り出した${BL.bills.length.toLocaleString()}件の法案。委員会で話された量と、委員会・本会議の採決を並べています。`;
   const lk = BL.bills.filter(recentLack);
   $("#black").hidden = !lk.length;
-  $("#blackl").innerHTML = lk.map((b, i) => `<div class="bill"><h3><button class="lnk" data-i="${i}">${esc(b.n)}</button></h3>${["a", "b"].filter((h) => b[h].st === "missing").map((h) => `<div class="sig">${HS[h]}: ${voteText(b[h])}。${lackText(b, h)}</div>`).join("")}</div>`).join("");
-  $("#blackl").addEventListener("click", (e) => { const t = e.target.closest("[data-i]"); if (!t) return;
-    for (const id of ["bf-p", "bf-s", "bf-w", "bf-y"]) $("#" + id).value = "all"; $("#bf-o").value = "new"; $("#bq").value = lk[t.dataset.i].n; draw(); $("#bcount").scrollIntoView({ block: "center" }); });
+  $("#blackl").innerHTML = lk.map((b, i) => `<div class="bill"><h3><button class="lnk" data-i="${i}">${esc(b.n)}</button></h3>${strip(b)}<div class="sig">${["a", "b"].filter((h) => b[h].st === "missing").map((h) => `${HS[h]}: ${lackText(b, h)}`).join(" ")}</div></div>`).join("");
+  $("#blackl").addEventListener("click", (e) => { const t = e.target.closest("[data-i]"); if (!t) return; bsel = lk[t.dataset.i]; bdet(); $("#bdetail").scrollIntoView({ behavior: "smooth", block: "nearest" }); });
   const med = (a) => { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0; };
-  const full = BL.bills.filter((b) => b.p && !lacking(b) && !noReview(b));
-  $("#bst").innerHTML = [["賛否が割れた法案", 1], ["全会一致の法案", 0]].map(([t, v]) => { const x = full.filter((b) => b.sp === v);
-    return `<div><span class="sig">${t}</span><b>${x.length.toLocaleString()}件</b><span class="sig">両院の委員会を合わせた中央値 ${med(x.map(days))}日・${Math.round(med(x.map(tot))).toLocaleString()}発言</span></div>`; }).join("") +
-    `<div class="sig">記録が欠けている法案と、両院とも委員会の審査がない法案（国会議員の秘書の給与など）は除いています。</div>`;
   $("#bf-y").innerHTML = `<option value="all">すべて</option>` + [...new Set(BL.bills.map((b) => b.t.slice(0, 4)))].sort().reverse().map((y) => `<option>${y}</option>`).join("");
-  let shown = 30;
-  const draw = () => {
-    const q = $("#bq").value.trim(), p = $("#bf-p").value, s = $("#bf-s").value, w = $("#bf-w").value, y = $("#bf-y").value, o = $("#bf-o").value;
-    let xs = BL.bills.filter((b) => (!q || b.n.includes(q)) && (p === "all" || (p === "p") === !!b.p) && (s === "all" || b.sp === +s) && (w === "all" || (w === "g") === (b.w === "内閣")) && (y === "all" || b.t.startsWith(y)));
-    let out = 0;
+  let shown = 20, bmode = "no", bsel = null;
+  const match = (b) => { const q = $("#bq").value.trim(), s = $("#bf-s").value, w = $("#bf-w").value, y = $("#bf-y").value;
+    return (!q || b.n.includes(q)) && (s === "all" || b.sp === +s) && (w === "all" || (w === "g") === (b.w === "内閣")) && (y === "all" || b.t.startsWith(y)); };
+  // 図に出すのは、両院で可決され、審議の記録がそろっていて、委員会の審査があったもの
+  const plot = BL.bills.filter((b) => b.p && !lacking(b) && tot(b) > 0), nums = plot.filter((b) => share(b.b) != null);
+  const shortName = (n) => { const t = n.replace(/の一部を改正する(等の)?法律案$/, "の改正").replace(/(に関する)?法律案$/, "$1法").replace(/法案$/, "法"); return t.length > 17 ? t.slice(0, 16) + "…" : t; };
+  const bchart = () => {
+    const el = $("#bchart"), W = el.clientWidth || 640, H = W < 560 ? 380 : 460, m = { t: 16, r: 14, b: 40, l: 46 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const xs = bmode === "no" ? nums : plot, ymax = Math.log10(Math.max(...plot.map(tot)) * 1.15), Y = (v) => m.t + (1 - Math.log10(v) / ymax) * ih;
+    const d0 = T(plot.at(-1).t.slice(0, 4) + "-01-01"), d1 = T(BL.last), z = 34;      // z: 「反対0票」の列の幅
+    const X = (b) => bmode === "time" ? m.l + (T(b.t) - d0) / (d1 - d0) * iw : b.b.v[3] === 0 ? m.l + 5 + hashUnit(b.n + b.t) * (z - 10) : m.l + z + 8 + share(b.b) / 0.5 * (iw - z - 8);
+    let g = "";
+    for (const v of [1, 10, 100, 1000]) g += `<line class="gridline" x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v.toLocaleString()}</text>`;
+    if (bmode === "no") { g += `<rect x="${m.l}" y="${m.t}" width="${z}" height="${ih}" fill="var(--chip)" opacity=".6"/><text x="${m.l + z / 2}" y="${m.t + ih + 16}" text-anchor="middle">0票</text>`;
+      for (const p of [10, 20, 30, 40, 50]) g += `<text x="${m.l + z + 8 + p / 50 * (iw - z - 8)}" y="${m.t + ih + 16}" text-anchor="${p === 50 ? "end" : "middle"}">${p}%</text>`;
+      g += `<text x="${m.l + iw / 2}" y="${H - 6}" text-anchor="middle">参議院の本会議での反対の割合 → 多い</text>`; }
+    else for (let y = +plot.at(-1).t.slice(0, 4); y <= +BL.last.slice(0, 4); y++) if (W > 560 || y % 2) g += `<text x="${m.l + (T(y + "-07-01") - d0) / (d1 - d0) * iw}" y="${m.t + ih + 16}" text-anchor="middle">${W > 560 ? y : "’" + String(y).slice(2)}</text>`;
+    g += `<text x="12" y="${m.t + ih / 2}" text-anchor="middle" transform="rotate(-90 12 ${m.t + ih / 2})">両院の委員会での発言（件）</text>`;
+    const hit = new Set(xs.filter(match)), pt = xs.map((b) => ({ b, x: X(b), y: Y(tot(b)) }));
+    g += [...pt].sort((p, q) => hit.has(p.b) - hit.has(q.b)).map((p) => { const on = p.b === bsel, h = hit.has(p.b);
+      return `<circle data-b="${BL.bills.indexOf(p.b)}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${on ? 7 : 4.5}" fill="${on ? "var(--accent)" : p.b.sp === 1 ? "var(--s2)" : "var(--faint)"}" fill-opacity="${on ? 1 : h ? .62 : .08}" stroke="var(--surface)" stroke-width="1"/>`; }).join("");
+    // 名前を出す点: 選んだ法案、発言の多い 3 件、（反対の割合のとき）反対が 25% 以上で発言の少ない 4 件
+    const vis = pt.filter((p) => hit.has(p.b)), many = [...vis].sort((a, b) => a.y - b.y).slice(0, 3), few = bmode === "no" ? vis.filter((p) => share(p.b.b) >= .25).sort((a, b) => b.y - a.y).slice(0, 4) : [];
+    const put = [];
+    for (const p of [...pt.filter((p) => p.b === bsel), ...few, ...many]) { const t = shortName(p.b.n), w = [...t].length * 11.2, x = p.x + 9 + w > W ? p.x - 9 - w : p.x + 9, y = p.y + 4;
+      if (x < m.l || put.some((q) => Math.abs(q.y - y) < 14 && x < q.x + q.w && x + w > q.x)) continue; put.push({ x, y, w });
+      g += `<text class="lb" x="${x}" y="${y}" pointer-events="none" ${p.b === bsel ? 'style="font-weight:700"' : ""}>${esc(t)}</text>`; }
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="法案ごとの反対の割合と委員会での発言の量">${g}</svg>`;
+    $$("circle", el).forEach((c) => { const b = BL.bills[c.dataset.b], s = share(b.b);
+      c.onmousemove = (e) => showTip(`<b>${esc(b.n)}</b><div>両院の委員会で${days(b)}日・${tot(b).toLocaleString()}発言</div><div>${s != null ? `参議院 賛成${b.b.v[2]}・反対${b.b.v[3]}（${(s * 100).toFixed(0)}%）` : "参議院は起立などの採決（数の記録なし）"}</div><div class="sig">${md(b.t)}</div>`, e);
+      c.onmouseleave = hideTip; c.onclick = () => { hideTip(); bsel = b; bchart(); bdet(); }; });
+    const ms = [1, 0].map((v) => xs.filter((b) => hit.has(b) && b.sp === v));
+    $("#blegend").innerHTML = [["var(--s2)", "賛否が割れた"], ["var(--faint)", "全会一致"]].map(([c, t], i) => `<span><i class="key" style="width:9px;height:9px;border-radius:50%;background:${c}"></i>${t} ${ms[i].length}件${ms[i].length ? `（中央値 ${Math.round(med(ms[i].map(tot))).toLocaleString()}発言）` : ""}</span>`).join("") + `<span>縦は対数（1目盛りで10倍）</span>`;
+    $("#bsub").textContent = bmode === "no" ? `点＝両院で可決された法案。右下ほど、反対が多かったのに委員会で話された量が少ない法案です。参議院が賛否の数を残している${nums.length}件だけを出しています（2020年途中〜2024年は、ほとんどが起立採決で数がありません）。` : `点＝両院で可決された法案。会議録が欠けているものと、委員会の審査がないものを除いた${plot.length}件です。`; };
+  const bdet = () => { $("#bdetail").innerHTML = bsel ? row(bsel).replace('class="bill"', 'class="bill" style="border:0;padding-top:0"') : ""; bchart(); };
+  const blist = () => {
+    const p = $("#bf-p").value, o = $("#bf-o").value;
+    let xs = BL.bills.filter((b) => match(b) && (p === "all" || (p === "p") === !!b.p)), out = 0;
     if (o === "few") { const k = xs.filter((b) => !lacking(b) && !noReview(b)); out = xs.length - k.length; xs = k; }
     if (o !== "new") xs = [...xs].sort((a, b) => (o === "few" ? 1 : -1) * (tot(a) - tot(b) || days(a) - days(b)));
     $("#bcount").textContent = `${xs.length.toLocaleString()}件${out ? `（ほかに${out}件は、記録が欠けているか委員会の審査がないため、この並べ方では除いています）` : ""}`;
-    $("#blist").innerHTML = xs.slice(0, shown).map((b) => row(b, mx)).join("");
+    $("#blist").innerHTML = xs.slice(0, shown).map((b) => row(b)).join("");
     $("#bmore").hidden = xs.length <= shown; };
-  for (const id of ["bf-p", "bf-s", "bf-w", "bf-y", "bf-o"]) $("#" + id).addEventListener("change", () => { shown = 30; draw(); });
-  $("#bq").addEventListener("input", () => { shown = 30; if ($("#bq").value.trim()) $("#bf-p").value = "all"; draw(); });
-  $("#bmore").addEventListener("click", () => { shown += 50; draw(); });
+  const draw = () => { shown = 20; blist(); bchart(); };
+  for (const id of ["bf-p", "bf-s", "bf-w", "bf-y", "bf-o"]) $("#" + id).addEventListener("change", draw);
+  $("#bq").addEventListener("input", () => { if ($("#bq").value.trim()) $("#bf-p").value = "all"; draw(); });
+  $("#bmore").addEventListener("click", () => { shown += 40; blist(); });
+  $("#bmode").addEventListener("click", (e) => { const t = e.target.closest("button"); if (!t) return; bmode = t.dataset.m; $$("#bmode button").forEach((x) => x.setAttribute("aria-pressed", x === t)); bchart(); });
+  addEventListener("resize", () => { if (!$("#p-bills").hidden) bchart(); });
+  bsel = nums.filter((b) => share(b.b) >= .25).sort((a, b) => tot(a) - tot(b))[0] || plot[0];
   $("#babout").innerHTML = [
     "委員会の審議: 委員長が「〇〇法律案を議題」と述べてから次の議題に移るまでの発言（委員長の発言と100字未満を除く）を数えています。複数の法案を一括して審議したときは、同じ発言をそれぞれの法案に数えます。",
     "賛否: 委員会・本会議のどこかで反対があれば「賛否が割れた」としています。衆議院の起立採決は賛成と反対の人数が分かりません。",
     "記録がそろっているかの判定: 本会議で採決された法案は、その前に委員会で採決されています。委員会の採決の記録がデータにない場合と、審議の間の会議録の号数が抜けている場合に、記録が欠けているとみなします。会議録は会議の数週間後に公開され、委員会によって遅れが違います。",
     "委員長提出の法案は、委員会が自らまとめて提出したもので、提出した院では委員会の審査を省略します。審査なしは手続きどおりです。",
     "「両院で可決」は両院の本会議で可決の記録があることを示します。条約・予算・決算は含みません。法案の名前は会議録から自動で取り出しているので、取りこぼしや取り違えがあり得ます。審議の途中で修正されて名前が変わった法案は、別々の法案として並びます。",
+    "数えているのは委員会での発言だけです。本会議での質疑や、法案になる前の協議会などでの話し合いは入っていません（例: 2015年の参議院の選挙制度の法案は、委員会の審査を省略して本会議で質疑しました）。",
     "審議の量は「どれだけ話されたか」です。審議が十分だったかどうかや、法案のよしあしを示すものではありません。",
   ].map((t) => `<li>${esc(t)}</li>`).join("");
-  draw();
+  draw(); bdet();
 }
 function setTab(t) {
   for (const k of ["words", "bills"]) { $("#p-" + k).hidden = k !== t; $("#tab-" + k).setAttribute("aria-selected", k === t); }
-  if (t === "words") dispatchEvent(new Event("resize"));      // 隠れている間は図の幅が測れないので描き直す
+  dispatchEvent(new Event("resize"));      // 隠れている間は図の幅が測れないので描き直す
 }
 for (const k of ["words", "bills"]) $("#tab-" + k).addEventListener("click", () => { history.replaceState(null, "", k === "bills" ? "#bills" : "#words"); setTab(k); });
 const tabFromHash = () => setTab(location.hash === "#bills" && BL ? "bills" : "words");

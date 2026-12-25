@@ -382,7 +382,7 @@ def main(raw: Path = RAW, out: Path | None = None, keep=None) -> dict:
                 j = judge(ss, vd[h] == min(vd.values()) and vd["衆議院"] != vd["参議院"] or vd[h] == "9999", w, gaps)
                 row[key] = {"d": len({e["date"] for e in talk}), "k": sum(e["n"] for e in talk),
                             "c": sum(e["chars"] for e in talk),
-                            "l": [f"{e['issue']}/{e['order']}" for e in talk],     # 会議録の該当箇所（txt/<これ>）
+                            "l": [[f"{e['issue']}/{e['order']}", e["n"]] for e in talk],  # 会議録の該当箇所（txt/<これ>）と発言数
                             "w": max((e["with"] for e in talk), default=0),        # 一括して審議した法案の数（最大）
                             "cm": sorted({e["meeting"] for e in ss if e["t"] in ("talk", "agenda") and e["meeting"] != "本会議"}),
                             "v": [v["date"], v["how"], v["yes"], v["no"], v["result"]] if v else None,
