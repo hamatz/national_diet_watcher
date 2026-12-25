@@ -27,6 +27,8 @@
   発言数に比例して下げる（下限 8 件・4 件）。1 万件以上の範囲は変わらない
 - 取得: 保存済みの月は飛ばし、直近の数か月（手元の既定 2、GitHub Actions は 3）は取り直す。会議録は会議の数週間後に
   公開されるため。中身が同じ月はファイルを書き換えない（gzip の時刻を 0 に固定し、発言を日付・会議・発言順に並べる）
+- 遅れて公開された会議録: 取り直しより前の 12 か月は、API の会議の一覧（`/api/meeting_list`、本文なし、1 回 100 件）と手元の
+  会議の ID を突き合わせ、足りない会議がある月だけを取り直す（2026-12-25。`--late`）。発言の無い会議は除く
 - 各月ファイルの 1 行 = 1 発言。保存する項目: speechID, issueID, nameOfHouse, nameOfMeeting, date,
   speechOrder, speaker, speakerGroup, speakerPosition, speakerRole, speech。
   speechOrder 0（会議録の冒頭情報）は保存しない。

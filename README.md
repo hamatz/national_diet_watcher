@@ -32,6 +32,7 @@
 `.github/workflows/update.yml` が、毎週月曜 3:17（日本時間）に次を行います。
 
 1. 国会会議録検索システムの API から直近 3 か月を取り直す（保存済みの月は飛ばす。1.5 秒間隔）
+   それより前の 12 か月は、API の会議の一覧と突き合わせ、遅れて公開された会議がある月だけを取り直す
 2. `run.sh`（集計してページを作る）
 3. 変わった `data/raw`・`data/book`・`site/index.html` をコミット
 4. `site/index.html` を GitHub Pages に公開
