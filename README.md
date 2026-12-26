@@ -116,6 +116,8 @@ config/
   procedural_terms.txt    委員会で議事進行とみなす発言の目印
   parties.tsv             会派名 → 系統のまとめ方
 site/template.html  ページ（HTML/CSS/JS。__DATA__ に JSON が入る）
+site/img/           写真（出典と加工の説明は site/img/README.md）と和紙の模様
+site/font/          見出しの書体（しっぽり明朝の抜き出し、OFL）
 data/raw/           取得した会議録（約 360MB、2015〜。自動更新のため Git に入れる）
 data/work/          中間ファイル（Git 対象外。terms_cache/ は形態素解析の月ごとのキャッシュ）
 data/book/          集計結果

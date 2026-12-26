@@ -32,6 +32,8 @@ on:
       - "config/**"
       - "scripts/**"
       - "site/template.html"
+      - "site/img/**"
+      - "site/font/**"
       - "data/raw/**"
       - "requirements.txt"
       - ".github/workflows/update.yml"
@@ -92,7 +94,7 @@ jobs:
           fi
 
       - name: 公開するファイルをまとめる
-        run: mkdir -p _site && cp site/index.html _site/index.html && cp -r site/search _site/search
+        run: mkdir -p _site && cp site/index.html _site/index.html && cp -r site/search site/img site/font _site/
 
       - uses: actions/upload-pages-artifact@v3
         with:
